@@ -1,0 +1,105 @@
+/* Exact values from the fork's design canvas. Dark is the mockup; light is its readable twin. */
+:root {
+  --mk-bg: #ffffff;
+  --mk-card: #fafafa;
+  --mk-chip: #f1f1f3;
+  --mk-chip-2: #ececef;
+  --mk-raised: #ffffff;
+  --mk-code: #f6f6f7;
+  --mk-fg: #18181b;
+  --mk-fg-2: #3f3f46;
+  --mk-fg-3: #52525b;
+  --mk-muted: #71717a;
+  --mk-grip: #9ca3af;
+  --mk-line: #e4e4e7;
+  --mk-rule: #ececef;
+  --mk-line-2: #d4d4d8;
+  --mk-track: #e4e4e7;
+  --mk-off: #d4d4d8;
+  --mk-green: #16a34a;
+  --mk-yellow: #a16207;
+  --mk-orange: #c2410c;
+  --mk-amber: #b45309;
+  --mk-red: #dc2626;
+  --mk-blue: #0369a1;
+  --mk-purple: #6d28d9;
+}
+
+.dark {
+  --mk-bg: #141416;
+  --mk-card: #17171a;
+  --mk-chip: #1b1b1e;
+  --mk-chip-2: #222226;
+  --mk-raised: #2a2a2f;
+  --mk-code: #0f0f11;
+  --mk-fg: #ededf0;
+  --mk-fg-2: #d4d4da;
+  --mk-fg-3: #c4c4cc;
+  --mk-muted: #a1a1aa;
+  --mk-grip: #6b6b73;
+  --mk-line: #26262a;
+  --mk-rule: #222226;
+  --mk-line-2: #2e2e33;
+  --mk-track: #26262a;
+  --mk-off: #3a3a40;
+  --mk-green: #4ade80;
+  --mk-yellow: #facc15;
+  --mk-orange: #fb923c;
+  --mk-amber: #f5a524;
+  --mk-red: #f87171;
+  --mk-blue: #7dd3fc;
+  --mk-purple: #c4b5fd;
+}
+
+@theme inline {
+  --color-mk-bg: var(--mk-bg);
+  --color-mk-card: var(--mk-card);
+  --color-mk-chip: var(--mk-chip);
+  --color-mk-chip-2: var(--mk-chip-2);
+  --color-mk-raised: var(--mk-raised);
+  --color-mk-code: var(--mk-code);
+  --color-mk-fg: var(--mk-fg);
+  --color-mk-fg-2: var(--mk-fg-2);
+  --color-mk-fg-3: var(--mk-fg-3);
+  --color-mk-muted: var(--mk-muted);
+  --color-mk-grip: var(--mk-grip);
+  --color-mk-line: var(--mk-line);
+  --color-mk-rule: var(--mk-rule);
+  --color-mk-line-2: var(--mk-line-2);
+  --color-mk-track: var(--mk-track);
+  --color-mk-off: var(--mk-off);
+  --color-mk-accent: #e8875f;
+  --color-mk-on-accent: #141416;
+  --color-mk-green: var(--mk-green);
+  --color-mk-yellow: var(--mk-yellow);
+  --color-mk-orange: var(--mk-orange);
+  --color-mk-amber: var(--mk-amber);
+  --color-mk-red: var(--mk-red);
+  --color-mk-blue: var(--mk-blue);
+  --color-mk-purple: var(--mk-purple);
+
+  --font-mk: "Inter Variable", Inter, system-ui, sans-serif;
+  --font-mk-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+
+  --text-mk-10: 10px;
+  --text-mk-11: 11px;
+  --text-mk-12: 12px;
+  --text-mk-13: 13px;
+  --text-mk-15: 15px;
+  --text-mk-17: 17px;
+  --text-mk-20: 20px;
+  --text-mk-24: 24px;
+  --text-mk-34: 34px;
+
+  --tracking-mk: 0.06em;
+
+  --radius-mk-2: 2px;
+  --radius-mk-5: 5px;
+  --radius-mk-6: 6px;
+  --radius-mk-7: 7px;
+  --radius-mk-8: 8px;
+  --radius-mk-9: 9px;
+  --radius-mk-10: 10px;
+  --radius-mk-12: 12px;
+  --radius-mk-14: 14px;
+}
