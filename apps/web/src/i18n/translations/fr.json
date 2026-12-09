@@ -23197,5 +23197,11 @@
   "fdce7a834dd0dc4e": "Détacher dans une fenêtre",
   "3c308ae0ad70a2b1": "Faites un clic droit sur un fil pour l’ouvrir dans sa propre fenêtre.",
   "d5955ff43dc976f4": "Fenêtres de fil détachées",
-  "0419a86dcbff1088": "beta popout détacher flottante indépendante fil fenêtre"
+  "0419a86dcbff1088": "beta popout détacher flottante indépendante fil fenêtre",
+  "81a2229317c2b0e2": "jetons lus du cache",
+  "0dd77946a5932c64": "Cache de prompts",
+  "74f3bdd54cf28bfe": [["duration"], " de TTL"],
+  "0b6734dbb625c3da": "Expire bientôt",
+  "6ee7cda057b363f5": "Chaud",
+  "64603764462c7749": "Froid"
 }

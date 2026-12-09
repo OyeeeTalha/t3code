@@ -4547,6 +4547,11 @@ export default function ChatView(props: ChatViewProps) {
                     providers: providerStatuses,
                     sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
                     contextWindow: activeContextWindow,
+                    // Neither a handoff destination nor a /clear session inherits this cache.
+                    promptCache:
+                      pendingHandoff === null && !freshSessionPending
+                        ? activeThreadLiveTokenUsage
+                        : null,
                   }}
                   taskList={detailsTaskList}
                 />
