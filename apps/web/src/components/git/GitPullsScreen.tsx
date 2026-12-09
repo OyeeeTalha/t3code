@@ -21,6 +21,7 @@ import { useReviewGuideWriter } from "../pullRequest/guide/useReviewGuideWriter"
 import { DiffText } from "./DiffText";
 import { splitPatch } from "./diffHunks";
 import { confirmGitAction, reportGitResult } from "./gitActions";
+import { FileTree } from "./FileTree";
 import { GitHeader, type GitScreenProps } from "./GitHeader";
 import { useGitContext } from "./useGitContext";
 
@@ -231,6 +232,8 @@ function PullReview({
   const linked = useEnvironmentQuery(pullRequestEnvironment.linkedThreads(target));
   const canAct = useAtomValue(pullRequestEnvironment.runAction.permissionAtom(environmentId));
   const runAction = useAtomCommand(pullRequestEnvironment.runAction, { reportFailure: false });
+  const postComment = useAtomCommand(pullRequestEnvironment.comment, { reportFailure: false });
+  const canComment = useAtomValue(pullRequestEnvironment.comment.permissionAtom(environmentId));
   const [tab, setTab] = useState<Tab>("conversation");
   const [busy, setBusy] = useState(false);
   const data = detail.data;
@@ -563,6 +566,20 @@ function PullReview({
                     );
                   })}
               </section>
+              <CommentBox
+                onPost={
+                  canComment
+                    ? async (body) => {
+                        const posted = reportGitResult(
+                          await postComment({ environmentId, input: { ...reference, body } }),
+                          gt`Could not post the comment`,
+                        );
+                        if (posted) activity.refresh();
+                        return posted;
+                      }
+                    : null
+                }
+              />
             </>
           ) : null}
 
@@ -875,41 +892,39 @@ function Files({
   return (
     <div className="flex flex-wrap gap-3.5">
       <div className="flex min-w-0 grow basis-55 flex-col gap-0.5">
-        {files.map((file) => (
-          <div
-            key={file.path}
-            className={cn(
-              "flex items-center gap-2 rounded-mk-7 px-2 py-1.5",
-              file.path === selected?.path && "bg-mk-selected",
-            )}
-          >
-            <input
-              type="checkbox"
-              checked={isViewed(file.path)}
-              disabled={!canMark}
-              onChange={() => void toggle(file.path)}
-              aria-label={gt`Mark ${file.path} as viewed`}
-              className="accent-mk-green"
-            />
-            <button
-              type="button"
-              onClick={() => setPicked(file.path)}
-              className={cn(
-                "min-w-0 flex-1 cursor-pointer truncate text-left font-mk-mono text-mk-11h",
-                isViewed(file.path) ? "text-mk-muted" : "text-mk-fg",
-              )}
-            >
-              {file.path}
-            </button>
-            {agents.has(file.path) ? (
-              <span
-                role="img"
-                aria-label={gt`Changed by an agent`}
-                className="size-1.5 rounded-full bg-mk-purple"
+        <FileTree
+          files={files}
+          selected={selected?.path}
+          renderFile={(file, name) => (
+            <>
+              <input
+                type="checkbox"
+                checked={isViewed(file.path)}
+                disabled={!canMark}
+                onChange={() => void toggle(file.path)}
+                aria-label={gt`Mark ${file.path} as viewed`}
+                className="accent-mk-green"
               />
-            ) : null}
-          </div>
-        ))}
+              <button
+                type="button"
+                onClick={() => setPicked(file.path)}
+                className={cn(
+                  "min-w-0 flex-1 cursor-pointer truncate text-left font-mk-mono text-mk-11h",
+                  isViewed(file.path) ? "text-mk-muted" : "text-mk-fg",
+                )}
+              >
+                {name}
+              </button>
+              {agents.has(file.path) ? (
+                <span
+                  role="img"
+                  aria-label={gt`Changed by an agent`}
+                  className="size-1.5 rounded-full bg-mk-purple"
+                />
+              ) : null}
+            </>
+          )}
+        />
         <div className="flex gap-2 px-2 py-1.5 text-mk-11">
           <span className="font-mk-mono text-mk-muted">
             {gt`${files.filter((file) => isViewed(file.path)).length}/${files.length} viewed`}
@@ -1045,6 +1060,43 @@ function ReviewThread({
         ) : null}
       </div>
     </div>
+  );
+}
+
+function CommentBox({ onPost }: { readonly onPost: ((body: string) => Promise<boolean>) | null }) {
+  const gt = useGT();
+  const [body, setBody] = useState("");
+  const [posting, setPosting] = useState(false);
+  if (!onPost) return null;
+  const post = async () => {
+    setPosting(true);
+    if (await onPost(body.trim())) setBody("");
+    setPosting(false);
+  };
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void post();
+      }}
+      className="flex flex-col gap-2 rounded-mk-10 border border-mk-line-2 bg-mk-panel p-3"
+    >
+      <textarea
+        aria-label={gt`Add a comment`}
+        placeholder={gt`Leave a comment`}
+        value={body}
+        onChange={(event) => setBody(event.target.value)}
+        rows={3}
+        className="resize-y rounded-mk-8 border border-mk-line-2 bg-mk-code p-2 text-mk-12 text-mk-fg outline-none focus-visible:border-mk-accent"
+      />
+      <button
+        type="submit"
+        disabled={posting || body.trim() === ""}
+        className="h-8 cursor-pointer self-end rounded-mk-8 bg-mk-accent px-3.5 font-semibold text-mk-on-accent disabled:cursor-default disabled:opacity-50"
+      >
+        {posting ? gt`Posting` : gt`Comment`}
+      </button>
+    </form>
   );
 }
 

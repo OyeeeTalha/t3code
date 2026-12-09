@@ -423,7 +423,12 @@ export function GitCreatePrScreen({ environmentId, cwd }: GitScreenProps) {
             </div>
           </div>
           {info && commits.length > 0 ? (
-            <GitBranchDiff environmentId={environmentId} cwd={cwd} base={info.base} />
+            <GitBranchDiff
+              key={info.base}
+              environmentId={environmentId}
+              cwd={cwd}
+              base={info.base}
+            />
           ) : null}
         </main>
 

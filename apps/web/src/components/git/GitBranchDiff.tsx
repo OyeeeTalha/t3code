@@ -6,6 +6,7 @@ import { cn } from "../../lib/utils";
 import { gitWorkspaceEnvironment } from "../../state/gitWorkspace";
 import { useEnvironmentQuery } from "../../state/query";
 import { DiffText } from "./DiffText";
+import { FileTree } from "./FileTree";
 
 /** What the pull request would change: the files against `base`, and one file's diff. */
 export function GitBranchDiff({
@@ -25,7 +26,12 @@ export function GitBranchDiff({
       input: { cwd, base, ...(picked ? { path: picked } : {}) },
     }),
   );
-  const data = diff.data;
+  // Picking a file reads its patch. Keeping the last answer on screen stops the page from
+  // shrinking, which would throw the scroll position to the top.
+  const [last, setLast] = useState(diff.data);
+  if (diff.data && diff.data !== last) setLast(diff.data);
+  const data = diff.data ?? last;
+  const reading = picked !== null && diff.data?.path !== picked;
   if (diff.error) return <p className="text-mk-red">{diff.error}</p>;
   if (data && data.files.length === 0) return null;
 
@@ -39,25 +45,27 @@ export function GitBranchDiff({
       </h3>
       {data ? (
         <div className="flex max-h-120 min-h-0">
-          <div className="flex w-64 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-mk-line p-1.5">
-            {data.files.slice(0, 200).map((file) => (
-              <button
-                key={file.path}
-                type="button"
-                aria-pressed={file.path === data.path}
-                onClick={() => setPicked(file.path)}
-                className={cn(
-                  "flex cursor-pointer items-center gap-2 rounded-mk-7 px-2 py-1.5 text-left",
-                  file.path === data.path && "bg-mk-selected",
-                )}
-              >
-                <span className="min-w-0 flex-1 truncate font-mk-mono text-mk-12">{file.path}</span>
-                <span className="font-mk-mono text-mk-11 text-mk-green">+{file.additions}</span>
-                <span className="font-mk-mono text-mk-11 text-mk-red">−{file.deletions}</span>
-              </button>
-            ))}
+          <div className="flex w-72 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-mk-line p-1.5">
+            <FileTree
+              files={data.files}
+              selected={picked ?? data.path ?? undefined}
+              renderFile={(file, name) => (
+                <>
+                  <button
+                    type="button"
+                    aria-pressed={file.path === (picked ?? data.path)}
+                    onClick={() => setPicked(file.path)}
+                    className="min-w-0 flex-1 cursor-pointer truncate text-left font-mk-mono text-mk-12"
+                  >
+                    {name}
+                  </button>
+                  <span className="font-mk-mono text-mk-11 text-mk-green">+{file.additions}</span>
+                  <span className="font-mk-mono text-mk-11 text-mk-red">−{file.deletions}</span>
+                </>
+              )}
+            />
           </div>
-          <div className="min-w-0 flex-1 overflow-auto">
+          <div className={cn("min-w-0 flex-1 overflow-auto", reading && "opacity-50")}>
             <div className="truncate border-b border-mk-line bg-mk-card px-3 py-2 font-mk-mono text-mk-11 text-mk-muted">
               {data.path}
             </div>
