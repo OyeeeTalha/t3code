@@ -333,6 +333,7 @@ function Panel({
         onDeleteProjectScript={scriptResult}
         usage={{} as never}
         taskList={null}
+        artifacts={{ turnItems: [] } as never}
       />
     </ChatCanvasContext>
   );

@@ -25,6 +25,7 @@ import {
   compactDynamicToolOutput,
   omitToolOutputImageData,
   toolOutputImages,
+  findClaudeArtifact,
 } from "@t3tools/shared/toolOutput";
 
 // A checkpoint over vendored or generated trees can list 15k+ files; the card needs a prefix.
@@ -512,7 +513,9 @@ function projectTurnItemForWireBase(item: OrchestrationV2TurnItem): Orchestratio
       };
     case "dynamic_tool": {
       const { output: rawOutput, ...projected } = item;
-      const output = compactDynamicToolOutput(rawOutput, item.toolName);
+      const compacted = compactDynamicToolOutput(rawOutput, item.toolName);
+      const artifact = findClaudeArtifact(item.toolName, item.input, rawOutput);
+      const output = artifact ? { ...compacted, artifact } : compacted;
       return {
         ...projected,
         input: summarizeDynamicValue(item.input),

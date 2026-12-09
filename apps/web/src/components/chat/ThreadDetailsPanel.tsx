@@ -39,6 +39,7 @@ import {
   THREAD_DETAILS_ITEMS,
   type ThreadDetailsBlockId,
 } from "./threadDetailsItems";
+import { ThreadDetailsArtifacts, type ThreadDetailsArtifactsInput } from "./ThreadDetailsArtifacts";
 import { ThreadDetailsBlocks } from "./ThreadDetailsBlocks";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useProject, useServerConfigs } from "../../state/entities";
@@ -98,6 +99,7 @@ interface ThreadDetailsPanelProps extends Pick<
   onDeleteProjectScript: (scriptId: string) => Promise<ProjectScriptActionResult>;
   usage: ThreadDetailsUsageInput;
   taskList: TaskListPlan | null;
+  artifacts: ThreadDetailsArtifactsInput;
 }
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
@@ -318,6 +320,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             visible.context && props.usage.contextWindow ? (
               <ThreadDetailsContext usage={props.usage.contextWindow} />
             ) : null,
+          artifacts: visible.artifacts ? <ThreadDetailsArtifacts {...props.artifacts} /> : null,
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />
           ) : null,

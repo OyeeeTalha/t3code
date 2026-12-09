@@ -4,6 +4,7 @@ import {
   commandIndicatesFailure,
   compactDynamicToolOutput,
   compactT3McpToolOutput,
+  findClaudeArtifact,
   mcpToolResultOutput,
   SEND_TO_USER_MAX_LENGTH,
   sentMessageFromToolItem,
@@ -163,5 +164,21 @@ describe("toolOutputImages", () => {
         { type: "image", source: { type: "url", url: "https://example.com/a.png" } },
       ]),
     ).toEqual([]);
+  });
+});
+
+describe("findClaudeArtifact", () => {
+  const url = "https://claude.ai/code/artifact/abc-123";
+  const output = [{ type: "text", text: `Published at ${url}.` }];
+
+  it("finds a published artifact and survives a second wire projection", () => {
+    const found = findClaudeArtifact("Artifact", { title: "Pricing page" }, output);
+    expect(found).toEqual({ url, title: "Pricing page" });
+    expect(findClaudeArtifact("Artifact", { truncated: true }, { artifact: found })).toEqual(found);
+  });
+
+  it("ignores tools that only read artifacts and output without a link", () => {
+    expect(findClaudeArtifact("mcp__claude-artifacts__list_artifacts", {}, output)).toBeUndefined();
+    expect(findClaudeArtifact("Artifact", { title: "x" }, "no link")).toBeUndefined();
   });
 });
