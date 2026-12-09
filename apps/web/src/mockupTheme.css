@@ -2,6 +2,8 @@
 :root {
   --mk-bg: #ffffff;
   --mk-card: #fafafa;
+  --mk-panel: #fafafa;
+  --mk-row: #f1f1f3;
   --mk-chip: #f1f1f3;
   --mk-chip-2: #ececef;
   --mk-raised: #ffffff;
@@ -28,6 +30,8 @@
 .dark {
   --mk-bg: #141416;
   --mk-card: #17171a;
+  --mk-panel: #161619;
+  --mk-row: #1f1f23;
   --mk-chip: #1b1b1e;
   --mk-chip-2: #222226;
   --mk-raised: #2a2a2f;
@@ -54,6 +58,8 @@
 @theme inline {
   --color-mk-bg: var(--mk-bg);
   --color-mk-card: var(--mk-card);
+  --color-mk-panel: var(--mk-panel);
+  --color-mk-row: var(--mk-row);
   --color-mk-chip: var(--mk-chip);
   --color-mk-chip-2: var(--mk-chip-2);
   --color-mk-raised: var(--mk-raised);
@@ -85,15 +91,20 @@
   --text-mk-11: 11px;
   --text-mk-12: 12px;
   --text-mk-13: 13px;
+  --text-mk-14: 14px;
   --text-mk-15: 15px;
   --text-mk-17: 17px;
+  --text-mk-18: 18px;
   --text-mk-20: 20px;
   --text-mk-24: 24px;
+  --text-mk-26: 26px;
+  --text-mk-28: 28px;
   --text-mk-34: 34px;
 
   --tracking-mk: 0.06em;
 
   --radius-mk-2: 2px;
+  --radius-mk-3: 3px;
   --radius-mk-5: 5px;
   --radius-mk-6: 6px;
   --radius-mk-7: 7px;

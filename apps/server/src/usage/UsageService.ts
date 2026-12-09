@@ -49,6 +49,7 @@ import type {
 } from "@t3tools/provider-core/server/usage";
 import { grokUsageFormat } from "./grokTranscriptUsage.ts";
 import {
+  summarizeSessions,
   canonicalModelFilter,
   makeUsageDayFormatter,
   preAggregateFileRecords,
@@ -109,6 +110,8 @@ const transcriptReaders = BUILT_IN_USAGE_DRIVERS.flatMap((driver) =>
   driver.usage?.kind === "transcripts" ? [{ driver, reader: driver.usage }] : [],
 );
 
+// Enough sessions to fill the top threads list after sessions of one thread are merged.
+const TOP_SESSION_LIMIT = 50;
 const scanReaders = BUILT_IN_USAGE_DRIVERS.flatMap((driver) =>
   driver.usage?.kind === "scan" ? [{ driver, reader: driver.usage }] : [],
 );
@@ -2277,6 +2280,7 @@ export const make = Effect.gen(function* () {
       sinceDay: input.sinceDay,
       untilDay: input.untilDay,
       buckets: aggregated.buckets,
+      ...summarizeSessions(aggregated.sessions, TOP_SESSION_LIMIT),
       sources,
       pricing: summaryPricing,
       scanDurationMs: Math.max(0, finishedAtMs - startedAtMs),

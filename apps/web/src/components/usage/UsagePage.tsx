@@ -38,7 +38,7 @@ import {
   useSetEnvironmentPinned,
 } from "../../hooks/useEnvironmentPin";
 import { useOrderWhileOpen } from "../../hooks/useOrderWhileOpen";
-import { usePrimarySettings } from "../../hooks/useSettings";
+import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { resolveHour12 } from "../../timestampFormat";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentPresentations } from "../../state/presentation";
@@ -85,6 +85,7 @@ import {
 } from "../WorkspaceBreadcrumb";
 import { WorkspacePageContainer } from "../WorkspacePageContainer";
 import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
+import { UsageDashboard } from "./UsageDashboard";
 import { UsageLimitsSection } from "./UsageLimits";
 import { UsagePriceOverrides } from "./UsagePriceOverrides";
 import { UsageProviderChart } from "./UsageProviderChart";
@@ -184,6 +185,17 @@ function UsageModelDialogHost({
 }
 
 export function UsagePage() {
+  const dashboard = useClientSettings((settings) => settings.usageDashboard);
+  // Session only: the next visit opens the new design again, and Settings turns it off for good.
+  const [classic, setClassic] = useState(false);
+  return dashboard && !classic ? (
+    <UsageDashboard onClassicView={() => setClassic(true)} />
+  ) : (
+    <ClassicUsagePage />
+  );
+}
+
+function ClassicUsagePage() {
   const [preferences, setPreferences] = useState(readUsagePagePreferences);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const hour12 = usePrimarySettings((settings) => resolveHour12(settings.timestampFormat));

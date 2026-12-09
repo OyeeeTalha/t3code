@@ -48,6 +48,8 @@ export interface DailyTotals {
   readonly costUsd: number;
   readonly totalTokens: number;
   readonly byProvider: ReadonlyMap<UsageProviderKind, { costUsd: number; totalTokens: number }>;
+  /** Absent from rows that were not merged from daily buckets. */
+  readonly tokens?: UsageTokenTotals;
 }
 
 export interface HourlyTotals {
@@ -399,6 +401,7 @@ export function mergeUsage(
       costUsd: number;
       totalTokens: number;
       byProvider: Map<UsageProviderKind, { costUsd: number; totalTokens: number }>;
+      tokens: { -readonly [K in keyof UsageTokenTotals]: number };
     }
   >();
   const hourlyAccumulator = new Map<
@@ -508,7 +511,19 @@ export function mergeUsage(
         costUsd: 0,
         totalTokens: 0,
         byProvider: new Map<UsageProviderKind, { costUsd: number; totalTokens: number }>(),
+        tokens: {
+          uncachedInputTokens: 0,
+          cachedInputTokens: 0,
+          cacheCreationTokens: 0,
+          outputTokens: 0,
+          reasoningTokens: 0,
+        },
       };
+      day.tokens.uncachedInputTokens += bucket.totals.uncachedInputTokens;
+      day.tokens.cachedInputTokens += bucket.totals.cachedInputTokens;
+      day.tokens.cacheCreationTokens += bucket.totals.cacheCreationTokens;
+      day.tokens.outputTokens += bucket.totals.outputTokens;
+      day.tokens.reasoningTokens += bucket.totals.reasoningTokens;
       day.costUsd += bucket.costUsd;
       day.totalTokens += tokens;
       const dayProvider = day.byProvider.get(bucket.provider) ?? { costUsd: 0, totalTokens: 0 };
@@ -574,6 +589,7 @@ export function mergeUsage(
       costUsd: totals.costUsd,
       totalTokens: totals.totalTokens,
       byProvider: totals.byProvider,
+      tokens: totals.tokens,
     }))
     .sort((a, b) => a.day.localeCompare(b.day));
 

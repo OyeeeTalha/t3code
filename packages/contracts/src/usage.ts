@@ -168,6 +168,16 @@ export const UsageAccessRequest = Schema.Struct({
 });
 export type UsageAccessRequest = typeof UsageAccessRequest.Type;
 
+/** Usage of one T3 thread, or of one provider session that no thread owns. */
+export const UsageThread = Schema.Struct({
+  sessionId: TrimmedNonEmptyString,
+  provider: UsageProviderKind,
+  title: Schema.optionalKey(TrimmedNonEmptyString),
+  totals: UsageTokenTotals,
+  costUsd: Schema.Number,
+});
+export type UsageThread = typeof UsageThread.Type;
+
 export const UsageSummary = Schema.Struct({
   contractVersion: Schema.Number,
   readAt: Schema.String,
@@ -184,6 +194,10 @@ export const UsageSummary = Schema.Struct({
   accessRequests: Schema.optional(ForwardCompatibleArray(UsageAccessRequest)),
   /** Content digest of this summary's bucket payload for conditional `ifRevision` re-reads. */
   revision: Schema.optional(TrimmedNonEmptyString),
+  /** Heaviest threads of the window by tokens. */
+  topThreads: Schema.optionalKey(ForwardCompatibleArray(UsageThread)),
+  /** Requests that rewrote the prompt cache from nothing after their session had one. */
+  coldRestarts: Schema.optionalKey(NonNegativeInt),
   /** True when `ifRevision` matched `revision`; `buckets` is empty and the caller reuses cached buckets. */
   notModified: Schema.optional(Schema.Literal(true)),
 });

@@ -1,5 +1,5 @@
 import type { ClientSettings } from "@t3tools/contracts";
-import { useGT, useMessages } from "gt-react";
+import { msg, useGT, useMessages } from "gt-react";
 
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { Switch } from "../ui/switch";
@@ -10,13 +10,18 @@ type BooleanSetting = {
 }[keyof ClientSettings];
 
 /** Screens this fork adds on top of T3 Code, each with an off switch. */
-const FEATURES: ReadonlyArray<{ key: BooleanSetting; title: string; description: string }> = [];
+const FEATURES: ReadonlyArray<{ key: BooleanSetting; title: string; description: string }> = [
+  {
+    key: "usageDashboard",
+    title: msg("New usage page"),
+    description: msg("Summary cards, daily tokens, cache efficiency and top threads."),
+  },
+];
 
 export function ForkFeatureSettings() {
   const gt = useGT();
   const m = useMessages();
   const settings = useClientSettings();
-  if (FEATURES.length === 0) return null;
   return (
     <SettingsSection id="fork-features" title={gt`Fork features`}>
       {FEATURES.map(({ key, title, description }) => (
