@@ -265,7 +265,7 @@ const changeStatus = (letter: string): ChangeStatus =>
   letter === "A" || letter === "D" || letter === "T" ? letter : "M";
 
 /** `git status --porcelain=v1 -z --no-renames`, split into the index and the working tree. */
-export function parseStatus(output: string) {
+function parseStatus(output: string) {
   const staged: Array<{ path: string; status: ChangeStatus; untracked: boolean }> = [];
   const unstaged: typeof staged = [];
   for (const entry of output.split("\0")) {
@@ -507,7 +507,7 @@ type CheckNode = {
   readonly completedAt?: string | null;
 };
 
-export function checkFromNode(node: CheckNode): GitWorkspaceCheck {
+function checkFromNode(node: CheckNode): GitWorkspaceCheck {
   const result = (node.conclusion ?? node.state ?? "").toUpperCase();
   const seconds =
     node.startedAt && node.completedAt
@@ -727,7 +727,7 @@ const JOB_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/actions\/runs\/\d+\
 const LOG_LINES = 40;
 
 /** `gh run view --log` prefixes each line with the job, the step and a timestamp. */
-export const logTail = (log: string) =>
+const logTail = (log: string) =>
   lines(log)
     .slice(-LOG_LINES)
     .map((line) => line.replace(/^[^\t]*\t[^\t]*\t\uFEFF?(?:\d{4}-\d\d-\d\dT[\d:.]+Z ?)?/, ""))

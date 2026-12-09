@@ -16,7 +16,7 @@ export interface ThreadDetailsArtifactsInput {
 const TINTS = ["bg-mk-accent", "bg-mk-blue", "bg-mk-purple"];
 
 /** Newest first, one row per artifact, with the message that asked for its latest publish. */
-export function listThreadArtifacts(turnItems: ThreadDetailsArtifactsInput["turnItems"]) {
+function listThreadArtifacts(turnItems: ThreadDetailsArtifactsInput["turnItems"]) {
   // shortcut: only loaded work is listed; ask the server once older turns need to show up.
   const byUrl = new Map<
     string,
