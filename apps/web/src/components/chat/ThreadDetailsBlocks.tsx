@@ -8,10 +8,14 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { restrictToFirstScrollableAncestor, restrictToVerticalAxis } from "@dnd-kit/modifiers";
+import {
+  restrictToFirstScrollableAncestor,
+  restrictToHorizontalAxis,
+  restrictToVerticalAxis,
+} from "@dnd-kit/modifiers";
 import { SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { useGT, useMessages } from "gt-react";
-import { GripVerticalIcon } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, GripVerticalIcon } from "lucide-react";
 import { memo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
@@ -44,6 +48,10 @@ export function ThreadDetailsBlocks(props: {
   readonly order: ReadonlyArray<ThreadDetailsBlockId>;
   readonly blocks: Readonly<Record<ThreadDetailsBlockId, ReactNode>>;
   readonly density: "full" | "compact" | "essential";
+  /** Titled blocks with a visible grip and arrows. */
+  readonly headers: boolean;
+  /** Blocks side by side, each in its own box. */
+  readonly horizontal: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -93,6 +101,11 @@ export function ThreadDetailsBlocks(props: {
   const sortableIds = sameIdsAsBefore(
     shown.map((block) => block.id).filter((id) => !hiddenWhileDragging.has(id)),
   );
+  const move = (id: ThreadDetailsBlockId, target: ThreadDetailsBlockId) =>
+    updateClientSettings({
+      threadDetailsOrder: moveThreadDetailsBlock(props.order, id, target),
+    });
+  const axis = props.horizontal ? restrictToHorizontalAxis : restrictToVerticalAxis;
   const blockName = (id: string | number) => {
     const block = THREAD_DETAILS_BLOCKS.find((candidate) => candidate.id === id);
     return block ? m(block.label) : String(id);
@@ -123,7 +136,7 @@ export function ThreadDetailsBlocks(props: {
         },
       }}
       collisionDetection={closestCenter}
-      modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
+      modifiers={[axis, restrictToFirstScrollableAncestor]}
       onDragStart={(event) => {
         syncHiddenBlocks();
         setDragged(THREAD_DETAILS_BLOCKS.find((block) => block.id === event.active.id) ?? null);
@@ -141,7 +154,11 @@ export function ThreadDetailsBlocks(props: {
         // shifting blocks across sections cannot show. A line marks where the block lands.
         strategy={() => null}
       >
-        <div ref={listRef} className="contents">
+        <div
+          ref={listRef}
+          data-mk-headers={props.headers || undefined}
+          className={props.horizontal ? "flex items-start gap-3 overflow-x-auto p-3.5" : "contents"}
+        >
           {runs.map((run, index) => {
             const group = run[0]!.group;
             const rows = run.map((block) => (
@@ -154,9 +171,19 @@ export function ThreadDetailsBlocks(props: {
               >
                 <BlockGrip
                   block={block}
-                  inset={group === null ? "section" : "row"}
+                  inset={group !== null ? "row" : props.headers ? "header" : "section"}
                   disabled={hiddenWhileDragging.has(block.id)}
+                  horizontal={props.horizontal}
                 />
+                {props.headers && group === null ? (
+                  <BlockHeader
+                    name={m(block.label)}
+                    horizontal={props.horizontal}
+                    previous={shown[shown.indexOf(block) - 1]?.id}
+                    next={shown[shown.indexOf(block) + 1]?.id}
+                    onMove={(target) => move(block.id, target)}
+                  />
+                ) : null}
                 <div data-thread-details-block>{props.blocks[block.id]}</div>
               </div>
             ));
@@ -172,8 +199,10 @@ export function ThreadDetailsBlocks(props: {
                 // A unit hides when its blocks render nothing; a divider follows only a unit that shows.
                 className={cn(
                   "not-has-[[data-thread-details-block]:not(:empty)]:hidden",
-                  (group !== "versionControl" || props.density === "full") &&
-                    "border-border/65 [[data-thread-details-unit]:has([data-thread-details-block]:not(:empty))~&]:border-t",
+                  props.horizontal
+                    ? "w-[316px] shrink-0 rounded-mk-12 border border-mk-line bg-mk-card"
+                    : (group !== "versionControl" || props.density === "full") &&
+                        "border-border/65 [[data-thread-details-unit]:has([data-thread-details-block]:not(:empty))~&]:border-t",
                 )}
               >
                 {group === null ? (
@@ -195,7 +224,7 @@ export function ThreadDetailsBlocks(props: {
       </SortableContext>
       {/* The popover positions with a transform, which would offset a fixed overlay inside it. */}
       {createPortal(
-        <DragOverlay dropAnimation={null} zIndex={100} modifiers={[restrictToVerticalAxis]}>
+        <DragOverlay dropAnimation={null} zIndex={100} modifiers={[axis]}>
           {dragged ? (
             <div
               className={cn(
@@ -217,8 +246,9 @@ export function ThreadDetailsBlocks(props: {
 // Memoized: grips are built in a loop, where the compiler cannot cache their elements.
 const BlockGrip = memo(function BlockGrip(props: {
   readonly block: Block;
-  readonly inset: "section" | "row";
+  readonly inset: "section" | "row" | "header";
   readonly disabled: boolean;
+  readonly horizontal: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -243,8 +273,10 @@ const BlockGrip = memo(function BlockGrip(props: {
           aria-hidden
           // A block moved down lands after its target, and one moved up lands before it.
           className={cn(
-            "pointer-events-none absolute inset-x-2 z-10 h-0.5 rounded-full bg-primary",
-            activeIndex < index ? "-bottom-px" : "-top-px",
+            "pointer-events-none absolute z-10 rounded-full bg-primary",
+            props.horizontal
+              ? ["inset-y-2 w-0.5", activeIndex < index ? "-right-px" : "-left-px"]
+              : ["inset-x-2 h-0.5", activeIndex < index ? "-bottom-px" : "-top-px"],
           )}
         />
       ) : null}
@@ -264,9 +296,11 @@ const BlockGrip = memo(function BlockGrip(props: {
         className={cn(
           "z-10 flex h-8 w-2.5 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground/70 opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover/block:opacity-100 active:cursor-grabbing pointer-coarse:hidden",
           // A section's grip centers on its first row, which is 24px tall in compact sections.
-          props.inset === "section"
-            ? "start-0 top-2 group-has-[[data-thread-details-compact-rows]]/block:h-6"
-            : "-start-2 top-0",
+          props.inset === "header"
+            ? "start-2.5 top-2 h-6 text-mk-grip opacity-100"
+            : props.inset === "section"
+              ? "start-0 top-2 group-has-[[data-thread-details-compact-rows]]/block:h-6"
+              : "-start-2 top-0",
           isDragging && "opacity-100",
         )}
       >
@@ -275,3 +309,40 @@ const BlockGrip = memo(function BlockGrip(props: {
     </>
   );
 });
+
+function BlockHeader(props: {
+  readonly name: string;
+  readonly horizontal: boolean;
+  readonly previous: ThreadDetailsBlockId | undefined;
+  readonly next: ThreadDetailsBlockId | undefined;
+  readonly onMove: (target: ThreadDetailsBlockId) => void;
+}) {
+  const gt = useGT();
+  const arrows = [
+    {
+      label: gt`Move ${{ name: props.name }} earlier`,
+      target: props.previous,
+      Icon: ChevronUpIcon,
+    },
+    { label: gt`Move ${{ name: props.name }} later`, target: props.next, Icon: ChevronDownIcon },
+  ];
+  return (
+    <div className="flex items-center gap-1.5 pt-2 pr-3.5 pl-7 font-mk text-mk-muted">
+      <h3 className="truncate text-mk-11 font-medium tracking-mk uppercase">{props.name}</h3>
+      <div className="ml-auto flex gap-0.5">
+        {arrows.map(({ label, target, Icon }) => (
+          <button
+            key={label}
+            type="button"
+            aria-label={label}
+            disabled={target === undefined}
+            onClick={() => target && props.onMove(target)}
+            className="flex size-6 cursor-pointer items-center justify-center rounded-mk-6 disabled:cursor-default disabled:opacity-30"
+          >
+            <Icon className={cn("size-3", props.horizontal && "-rotate-90")} aria-hidden />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

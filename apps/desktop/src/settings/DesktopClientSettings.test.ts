@@ -63,6 +63,8 @@ const clientSettings: ClientSettings = {
   threadDetailsUsageEnabled: false,
   threadDetailsItems: {},
   threadDetailsOrder: [],
+  threadDetailsBlockHeaders: true,
+  threadDetailsLayout: "vertical",
   sidebarRowLayout: {},
   sidebarWorkingShelfEnabled: false,
   loadBalancingEnabled: false,

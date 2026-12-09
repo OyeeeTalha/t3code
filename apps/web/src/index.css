@@ -2862,3 +2862,10 @@ code {
 .messages-timeline-scroll:focus-visible {
   outline: none;
 }
+
+/* With block headers on, a block's own title would repeat the header above it. */
+[data-mk-headers] [data-mk-heading],
+[data-mk-headers] > * > [data-thread-details-block-id] section > div:has(> h3:only-child),
+[data-mk-headers] > * > [data-thread-details-block-id] section > div > h3 {
+  display: none;
+}

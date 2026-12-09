@@ -25,6 +25,7 @@ export function ThreadDetailsCard({
   anchor,
   handle,
   contentKey,
+  horizontal = false,
   onContextMenu,
   children,
 }: {
@@ -33,6 +34,8 @@ export function ThreadDetailsCard({
   handle: ReturnType<typeof PopoverCreateHandle>;
   /** Changes when the set of rendered items changes, so cached heights are measured again. */
   contentKey: string;
+  /** A strip across the top of the chat, in place of the column beside it. */
+  horizontal?: boolean;
   onContextMenu?: MouseEventHandler<HTMLDivElement>;
   children: (density: "full" | "compact" | "essential") => ReactNode;
 }) {
@@ -171,7 +174,7 @@ export function ThreadDetailsCard({
           style={{
             right: placement.right,
             top: placement.y,
-            width: placement.width,
+            ...(horizontal ? { left: THREAD_DETAILS_CARD_GAP } : { width: placement.width }),
             maxHeight: height,
           }}
           data-density={density}

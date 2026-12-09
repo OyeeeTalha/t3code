@@ -21528,5 +21528,12 @@
   "fdce7a834dd0dc4e": "弹出到独立窗口",
   "3c308ae0ad70a2b1": "右键点击会话即可在独立窗口中打开。",
   "d5955ff43dc976f4": "独立会话窗口",
-  "0419a86dcbff1088": "beta 弹出 独立 浮动 窗口 会话"
+  "0419a86dcbff1088": "beta 弹出 独立 浮动 窗口 会话",
+  "1b54cca513ad1303": ["Move ", ["name"], " earlier"],
+  "afa0454dd9a8e1de": ["Move ", ["name"], " later"],
+  "c19ecab677e4d515": "Vertical",
+  "bff6403251ff77d1": "Horizontal",
+  "532be2b293453f94": "Drag to reorder",
+  "ab36996072ca680c": "Block headers and arrows",
+  "3d73c23c249dccd6": "Horizontal layout"
 }
