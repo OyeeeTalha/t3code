@@ -29,16 +29,16 @@ export const THREAD_DETAILS_ITEMS = [
   { id: "sideChats", label: msg("Side chats"), defaultVisible: true },
   { id: "tasks", label: msg("Agent tasks"), defaultVisible: false },
   { id: "usage", label: msg("Usage limits"), defaultVisible: false },
+  { id: "promptCache", label: msg("Prompt cache"), defaultVisible: true },
   { id: "context", label: msg("Context window"), defaultVisible: true },
+  { id: "agentControls", label: msg("Agent controls"), defaultVisible: true },
+  { id: "sessionUsage", label: msg("Session usage"), defaultVisible: true },
+  { id: "artifacts", label: msg("Artifacts"), defaultVisible: true },
   {
     id: "machineLoad",
     label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
     defaultVisible: false,
   },
-  { id: "artifacts", label: msg("Artifacts"), defaultVisible: true },
-  { id: "promptCache", label: msg("Prompt cache"), defaultVisible: true },
-  { id: "sessionUsage", label: msg("Session usage"), defaultVisible: true },
-  { id: "agentControls", label: msg("Agent controls"), defaultVisible: true },
 ] as const;
 
 export type ThreadDetailsItemId = (typeof THREAD_DETAILS_ITEMS)[number]["id"];
@@ -103,16 +103,16 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "relationships", group: null, label: msg("Lineage and side chats") },
   { id: "tasks", group: null, label: msg("Agent tasks") },
   { id: "usage", group: null, label: msg("Usage limits") },
+  { id: "promptCache", group: null, label: msg("Prompt cache") },
   { id: "context", group: null, label: msg("Context window") },
+  { id: "agentControls", group: null, label: msg("Agent controls") },
+  { id: "sessionUsage", group: null, label: msg("Session usage") },
+  { id: "artifacts", group: null, label: msg("Artifacts") },
   {
     id: "machineLoad",
     group: null,
     label: msg({ context: "thread details item: CPU, memory and disk use" })`Machine load`,
   },
-  { id: "artifacts", group: null, label: msg("Artifacts") },
-  { id: "promptCache", group: null, label: msg("Prompt cache") },
-  { id: "sessionUsage", group: null, label: msg("Session usage") },
-  { id: "agentControls", group: null, label: msg("Agent controls") },
 ] as const;
 
 export type ThreadDetailsBlockId = (typeof THREAD_DETAILS_BLOCKS)[number]["id"];
