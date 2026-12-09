@@ -31,6 +31,7 @@ import {
   type ThreadDetailsUsageInput,
 } from "./ThreadDetailsUsage";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
+import { ThreadDetailsAgentControls } from "./ThreadDetailsAgentControls";
 import type { TaskListPlan } from "../../session-logic";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import {
@@ -321,6 +322,13 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />
           ) : null,
+          agentControls:
+            visible.agentControls && props.usage.claudeControls ? (
+              <ThreadDetailsAgentControls
+                environmentId={props.environmentId}
+                controls={props.usage.claudeControls}
+              />
+            ) : null,
         };
         return (
           <>

@@ -888,6 +888,40 @@ export const ClaudeSettings = makeProviderSettingsSchema(
         },
       }),
     ),
+    autoCompact: Schema.Literals(["default", "on", "off"]).pipe(
+      Schema.withDecodingDefault(Effect.succeed("default" as const)),
+      Schema.annotateKey({
+        title: "Auto-compact",
+        description: "Whether Claude compacts a full context on its own.",
+        providerSettingsForm: {
+          control: "select",
+          options: [
+            { value: "default", label: "Claude default" },
+            { value: "on", label: "On" },
+            { value: "off", label: "Off" },
+          ],
+          clearWhenEmpty: "omit",
+        },
+      }),
+    ),
+    advisorModel: Schema.Literals(["default", "off", "opus", "fable", "sonnet"]).pipe(
+      Schema.withDecodingDefault(Effect.succeed("default" as const)),
+      Schema.annotateKey({
+        title: "Advisor",
+        description: "A second model Claude consults to review its plans.",
+        providerSettingsForm: {
+          control: "select",
+          options: [
+            { value: "default", label: "Claude default" },
+            { value: "off", label: "Off" },
+            { value: "opus", label: "Opus" },
+            { value: "fable", label: "Fable" },
+            { value: "sonnet", label: "Sonnet" },
+          ],
+          clearWhenEmpty: "omit",
+        },
+      }),
+    ),
     idleCompaction: InstanceIdleCompaction.pipe(
       Schema.withDecodingDefault(Effect.succeed("default" as const)),
       Schema.annotateKey({
@@ -903,7 +937,15 @@ export const ClaudeSettings = makeProviderSettingsSchema(
     ),
   },
   {
-    order: ["binaryPath", "homePath", "autoCompactWindow", "idleCompaction", "launchArgs"],
+    order: [
+      "binaryPath",
+      "homePath",
+      "autoCompactWindow",
+      "autoCompact",
+      "advisorModel",
+      "idleCompaction",
+      "launchArgs",
+    ],
   },
 );
 export type ClaudeSettings = typeof ClaudeSettings.Type;

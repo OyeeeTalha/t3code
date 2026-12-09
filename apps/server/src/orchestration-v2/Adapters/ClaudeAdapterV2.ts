@@ -2785,12 +2785,19 @@ export function makeClaudeQueryOptions(input: {
     input.settings?.autoCompactWindow === undefined || input.settings.autoCompactWindow.length === 0
       ? undefined
       : input.settings.autoCompactWindow;
+  const { autoCompact = "default", advisorModel = "default" } = input.settings ?? {};
+  // "default" leaves each setting to the user's own Claude settings.
+  const controlSettings = {
+    ...(autoCompactWindow === undefined ? {} : { autoCompactWindow: Number(autoCompactWindow) }),
+    ...(autoCompact === "default" ? {} : { autoCompactEnabled: autoCompact === "on" }),
+    ...(advisorModel === "default" || advisorModel === "off" ? {} : { advisorModel }),
+  };
   const compactQuerySettings =
-    autoCompactWindow === undefined
+    Object.keys(controlSettings).length === 0
       ? querySettings
       : ({
           ...(typeof querySettings === "object" && querySettings !== null ? querySettings : {}),
-          autoCompactWindow: Number(autoCompactWindow),
+          ...controlSettings,
         } as ClaudeSdkSettings);
   // Claude Code expands a bare alias to its own model, so a custom model with an alias's name
   // pins the alias to itself.
@@ -2805,7 +2812,8 @@ export function makeClaudeQueryOptions(input: {
   const effectiveQuerySettings =
     (input.toolSearchOverride === undefined &&
       aliasOverrideEnv === undefined &&
-      autoCompactWindow === undefined) ||
+      autoCompactWindow === undefined &&
+      advisorModel !== "off") ||
     typeof compactQuerySettings === "string"
       ? compactQuerySettings
       : ({
@@ -2820,6 +2828,7 @@ export function makeClaudeQueryOptions(input: {
             ...(input.toolSearchOverride === undefined
               ? {}
               : { ENABLE_TOOL_SEARCH: input.toolSearchOverride }),
+            ...(advisorModel === "off" ? { CLAUDE_CODE_DISABLE_ADVISOR_TOOL: "1" } : {}),
           },
         } as ClaudeSdkSettings);
   const browserInstructions =
@@ -6729,7 +6738,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
     const explicitEnabled = compactSources.find(
       (entry) => typeof entry?.autoCompactEnabled === "boolean",
     );
-    if (explicitEnabled?.autoCompactEnabled === false) return "";
+    const autoCompact = adapterOptions.settings.autoCompact;
+    if (autoCompact === "off") return "";
+    if (autoCompact !== "on" && explicitEnabled?.autoCompactEnabled === false) return "";
     if (adapterOptions.settings.autoCompactWindow !== "")
       return adapterOptions.settings.autoCompactWindow;
     const validWindow = (value: unknown) => {
