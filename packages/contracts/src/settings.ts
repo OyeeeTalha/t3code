@@ -595,6 +595,11 @@ export const ClientSettingsSchema = Schema.Struct({
   threadDetailsOrder: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
+  threadDetailsBlockHeaders: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  threadDetailsAgentsTab: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  threadDetailsLayout: Schema.Literals(["vertical", "horizontal"]).pipe(
+    Schema.withDecodingDefault(Effect.succeed("vertical" as const)),
+  ),
   // Sidebar thread row item ids per line ("top", "title", "bottom", "hidden"). Ids missing from
   // every line use the client's default line, so new items appear and unknown ids survive a downgrade.
   sidebarRowLayout: Schema.Record(Schema.String, Schema.Array(Schema.String)).pipe(
@@ -2518,6 +2523,9 @@ export const ClientSettingsPatch = Schema.Struct({
   gitPullRequests: Schema.optionalKey(Schema.Boolean),
   threadDetailsItems: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
   threadDetailsOrder: Schema.optionalKey(Schema.Array(Schema.String)),
+  threadDetailsBlockHeaders: Schema.optionalKey(Schema.Boolean),
+  threadDetailsAgentsTab: Schema.optionalKey(Schema.Boolean),
+  threadDetailsLayout: Schema.optionalKey(Schema.Literals(["vertical", "horizontal"])),
   sidebarRowLayout: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
   sidebarWorkingShelfEnabled: Schema.optionalKey(Schema.Boolean),
   sidebarProjectGroupingMode: Schema.optionalKey(SidebarProjectGroupingMode),

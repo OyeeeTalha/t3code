@@ -148,5 +148,8 @@ export function isDefaultThreadDetailsOrder(order: ReadonlyArray<ThreadDetailsBl
 export const RESET_THREAD_DETAILS_ITEMS = {
   threadDetailsItems: {},
   threadDetailsOrder: [],
+  threadDetailsBlockHeaders: true,
+  threadDetailsAgentsTab: true,
+  threadDetailsLayout: "vertical",
   threadDetailsUsageEnabled: false,
 } satisfies Partial<ClientSettings>;

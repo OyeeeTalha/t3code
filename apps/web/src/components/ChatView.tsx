@@ -4549,6 +4549,11 @@ export default function ChatView(props: ChatViewProps) {
                     contextWindow: activeContextWindow,
                   }}
                   taskList={detailsTaskList}
+                  agents={{
+                    agents: serverProjection?.subagents ?? [],
+                    turnItems: serverVisibleTurnItems,
+                    onOpenThread: onOpenRelatedThreadStable,
+                  }}
                 />
 
                 <PullRequestThreadDialogHost
