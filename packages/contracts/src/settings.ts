@@ -590,6 +590,7 @@ export const ClientSettingsSchema = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   threadDetailsBlockHeaders: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  threadDetailsAgentsTab: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   threadDetailsLayout: Schema.Literals(["vertical", "horizontal"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("vertical" as const)),
   ),
@@ -2511,6 +2512,7 @@ export const ClientSettingsPatch = Schema.Struct({
   threadDetailsItems: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
   threadDetailsOrder: Schema.optionalKey(Schema.Array(Schema.String)),
   threadDetailsBlockHeaders: Schema.optionalKey(Schema.Boolean),
+  threadDetailsAgentsTab: Schema.optionalKey(Schema.Boolean),
   threadDetailsLayout: Schema.optionalKey(Schema.Literals(["vertical", "horizontal"])),
   sidebarRowLayout: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),
   sidebarWorkingShelfEnabled: Schema.optionalKey(Schema.Boolean),

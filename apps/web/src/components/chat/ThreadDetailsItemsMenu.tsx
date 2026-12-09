@@ -21,6 +21,7 @@ export function ThreadDetailsItemsMenuItems() {
   const order = useClientSettings(resolveThreadDetailsOrder);
   const m = useMessages();
   const headers = useClientSettings((settings) => settings.threadDetailsBlockHeaders);
+  const agentsTab = useClientSettings((settings) => settings.threadDetailsAgentsTab);
   const layout = useClientSettings((settings) => settings.threadDetailsLayout);
   return (
     <>
@@ -57,10 +58,17 @@ export function ThreadDetailsItemsMenuItems() {
       >
         <T>Horizontal layout</T>
       </MenuCheckboxItem>
+      <MenuCheckboxItem
+        checked={agentsTab}
+        onCheckedChange={(checked) => updateClientSettings({ threadDetailsAgentsTab: checked })}
+      >
+        <T>Agents tab</T>
+      </MenuCheckboxItem>
       <MenuSeparator />
       <MenuItem
         disabled={
           headers &&
+          agentsTab &&
           layout === "vertical" &&
           isDefaultThreadDetailsVisibility(visibility) &&
           isDefaultThreadDetailsOrder(order)

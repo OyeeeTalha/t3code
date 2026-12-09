@@ -22942,5 +22942,9 @@
   "bff6403251ff77d1": "Horizontal",
   "532be2b293453f94": "Drag to reorder",
   "ab36996072ca680c": "Block headers and arrows",
-  "3d73c23c249dccd6": "Horizontal layout"
+  "3d73c23c249dccd6": "Horizontal layout",
+  "b63454e3653f37be": [["total"], " · ", ["running"], " running"],
+  "20102b1884591f73": "No agents yet",
+  "60b8d975e1350c32": "Open agent thread",
+  "493139a2c63e3a37": "Agents tab"
 }

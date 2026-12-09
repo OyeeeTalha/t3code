@@ -40,6 +40,11 @@ import {
   type ThreadDetailsBlockId,
 } from "./threadDetailsItems";
 import { ThreadDetailsBlocks } from "./ThreadDetailsBlocks";
+import {
+  ThreadDetailsAgents,
+  type ThreadDetailsAgentsInput,
+  ThreadDetailsTabs,
+} from "./ThreadDetailsAgents";
 import { ThreadDetailsCardFooter, ThreadDetailsCardHeader } from "./ThreadDetailsChrome";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useProject, useServerConfigs } from "../../state/entities";
@@ -99,6 +104,7 @@ interface ThreadDetailsPanelProps extends Pick<
   onDeleteProjectScript: (scriptId: string) => Promise<ProjectScriptActionResult>;
   usage: ThreadDetailsUsageInput;
   taskList: TaskListPlan | null;
+  agents: ThreadDetailsAgentsInput;
 }
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
@@ -106,6 +112,11 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const order = useClientSettings(resolveThreadDetailsOrder);
   const blockHeaders = useClientSettings((settings) => settings.threadDetailsBlockHeaders);
   const horizontal = useClientSettings((settings) => settings.threadDetailsLayout) === "horizontal";
+  const agentsTab = useClientSettings((settings) => settings.threadDetailsAgentsTab);
+  const [selectedTab, setSelectedTab] = useState<"details" | "agents">("details");
+  // The tabs appear once there is an agent to list.
+  const showTabs = agentsTab && (props.agents?.agents.length ?? 0) > 0;
+  const tab = showTabs ? selectedTab : "details";
   const modelName =
     props.usage.providers
       .find((provider) => provider.instanceId === props.usage.providerInstanceId)
@@ -171,7 +182,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
       anchor={props.anchor}
       handle={props.handle}
       horizontal={horizontal}
-      contentKey={`${blockHeaders}:${horizontal}:${order.join()}:${THREAD_DETAILS_ITEMS.filter(
+      contentKey={`${tab}:${blockHeaders}:${horizontal}:${order.join()}:${THREAD_DETAILS_ITEMS.filter(
         (item) => visible[item.id],
       )
         .map((item) => item.id)
@@ -338,14 +349,34 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               {blockHeaders && density === "full" ? (
                 <ThreadDetailsCardHeader model={modelName} horizontal={horizontal} />
               ) : null}
-              <ThreadDetailsBlocks
-                order={order}
-                blocks={blocks}
-                density={density}
-                headers={blockHeaders && density === "full"}
-                horizontal={horizontal}
-              />
-              {blockHeaders && density === "full" ? <ThreadDetailsCardFooter /> : null}
+              {showTabs ? (
+                <ThreadDetailsTabs
+                  agents={props.agents.agents}
+                  tab={tab}
+                  onTabChange={setSelectedTab}
+                />
+              ) : null}
+              {tab === "agents" ? (
+                <div data-thread-details-block>
+                  <ThreadDetailsAgents
+                    {...props.agents}
+                    environmentId={props.environmentId}
+                    threadId={props.threadId}
+                    horizontal={horizontal}
+                  />
+                </div>
+              ) : (
+                <ThreadDetailsBlocks
+                  order={order}
+                  blocks={blocks}
+                  density={density}
+                  headers={blockHeaders && density === "full"}
+                  horizontal={horizontal}
+                />
+              )}
+              {tab === "details" && blockHeaders && density === "full" ? (
+                <ThreadDetailsCardFooter />
+              ) : null}
 
               {/* Shown only when no section above has content, so an emptied card can be refilled. */}
               <div className="p-2 group-has-[[data-thread-details-block]:not(:empty)]/details-items:hidden">

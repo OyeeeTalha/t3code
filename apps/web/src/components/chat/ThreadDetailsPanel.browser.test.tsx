@@ -332,6 +332,7 @@ function Panel({
         onUpdateProjectScript={scriptResult}
         onDeleteProjectScript={scriptResult}
         usage={{ providers: [] } as never}
+        agents={{ agents: [] } as never}
         taskList={null}
       />
     </ChatCanvasContext>
