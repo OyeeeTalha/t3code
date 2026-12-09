@@ -21809,5 +21809,14 @@
   "0d1064f98a020573": ["Artifacts · ", ["count"]],
   "f02d2b6233c9e3ee": "Untitled artifact",
   "cd17f22f1aac0a4f": ["Jump to the message for ", ["title"]],
-  "bbb056dfb2f5537f": "Artifacts"
+  "bbb056dfb2f5537f": "Artifacts",
+  "0dd77946a5932c64": "提示缓存",
+  "74f3bdd54cf28bfe": [["duration"], " TTL"],
+  "0b6734dbb625c3da": "即将过期",
+  "6ee7cda057b363f5": "热",
+  "64603764462c7749": "冷",
+  "61b4669d8372a888": "Send now · ~90% cheaper",
+  "80c336e6d28a5839": "Send now to keep it",
+  "65ec163febc90108": "Expired · compact first",
+  "4b95b630a5114a41": "tokens cached"
 }

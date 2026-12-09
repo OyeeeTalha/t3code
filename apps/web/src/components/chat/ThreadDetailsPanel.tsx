@@ -31,6 +31,7 @@ import {
   type ThreadDetailsUsageInput,
 } from "./ThreadDetailsUsage";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
+import { ThreadDetailsPromptCache } from "./ThreadDetailsPromptCache";
 import type { TaskListPlan } from "../../session-logic";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import {
@@ -345,6 +346,13 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />
           ) : null,
+          promptCache:
+            visible.promptCache && props.usage.promptCache?.promptCacheExpiresAt ? (
+              <ThreadDetailsPromptCache
+                environmentId={props.environmentId}
+                usage={props.usage.promptCache}
+              />
+            ) : null,
         };
         return (
           <>
