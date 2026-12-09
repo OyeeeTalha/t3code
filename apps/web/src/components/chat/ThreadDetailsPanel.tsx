@@ -403,7 +403,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                   order={order}
                   blocks={blocks}
                   density={density}
-                  headers={blockHeaders && density === "full"}
+                  headers={blockHeaders}
                   horizontal={horizontal}
                 />
               )}
