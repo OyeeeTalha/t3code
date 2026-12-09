@@ -318,6 +318,7 @@ export type ClaudeCapabilitiesProbe = {
   readonly usageCheckedAt?: string;
   /** Each settings source's `maxEffortLevel` caps; Claude Code clamps every higher effort. */
   readonly effortCapSources?: ReadonlyArray<ClaudeEffortCapSource>;
+  readonly advisor?: NonNullable<ServerProvider["advisor"]>;
 };
 
 // `getSettings` exists at runtime but is missing from the SDK's `Query` type, and older CLIs
@@ -381,6 +382,35 @@ function parseClaudeEffortCapSources(
       })
     : [parseClaudeEffortCapSource(settings?.effective)].filter((source) => source !== undefined);
   return sources.length > 0 ? sources : undefined;
+}
+
+const ENV_TRUE = new Set(["1", "true", "yes", "on"]);
+
+/**
+ * What the saved Claude config gives a session: the model `/advisor` saved, or off when the
+ * environment disables the tool. Anything else is Claude's own default, which depends on the
+ * account, so it is left unknown.
+ */
+export function parseClaudeAdvisor(
+  settings: { readonly effective?: unknown } | undefined,
+  environment: Readonly<Record<string, unknown>>,
+): ServerProvider["advisor"] {
+  if (
+    ENV_TRUE.has(
+      String(environment.CLAUDE_CODE_DISABLE_ADVISOR_TOOL ?? "")
+        .trim()
+        .toLowerCase(),
+    )
+  ) {
+    return { enabled: false };
+  }
+  const model =
+    settings?.effective && typeof settings.effective === "object"
+      ? (settings.effective as { readonly advisorModel?: unknown }).advisorModel
+      : undefined;
+  return typeof model === "string" && model.trim()
+    ? { enabled: true, model: model.trim() }
+    : undefined;
 }
 
 function parseClaudeInitializationCommands(
@@ -499,12 +529,13 @@ const probeClaudeCapabilities = (
     );
     const managedMcpConfig = yield* hasClaudeManagedMcpConfig();
     // Workspace and usage-only probes discard models; the machine probe refreshes the shared cache.
-    const graceMs = includeSettings
-      ? claudeGatewayDiscoveryGraceMs({
+    const settingsEnvironment = includeSettings
+      ? {
           ...claudeEnvironment,
           ...(yield* readClaudeSettingsEnv(claudeSettings, cwd, claudeEnvironment)),
-        })
-      : 0;
+        }
+      : claudeEnvironment;
+    const graceMs = includeSettings ? claudeGatewayDiscoveryGraceMs(settingsEnvironment) : 0;
     const platform = yield* HostProcess.Platform;
     const spawnVia =
       platform === "win32"
@@ -529,7 +560,7 @@ const probeClaudeCapabilities = (
           }),
         });
         const init = await q.initializationResult();
-        return { q, init, graceMs };
+        return { q, init, graceMs, settingsEnvironment };
       },
       catch: (cause) => new ClaudeCapabilitiesProbeSdkError({ operation: "initialize", cause }),
     });
@@ -537,7 +568,7 @@ const probeClaudeCapabilities = (
     Effect.timeout(
       resolveProviderProbeTimeoutMs("claude", CAPABILITIES_PROBE_TIMEOUT_MS, environment),
     ),
-    Effect.flatMap(({ q, init, graceMs }) =>
+    Effect.flatMap(({ q, init, graceMs, settingsEnvironment }) =>
       Effect.gen(function* () {
         // Usage has its own deadline so a slow optional request cannot discard initialization.
         // Only the rate limits are read, so skip the local transcript scan that fills
@@ -577,6 +608,14 @@ const probeClaudeCapabilities = (
         const effortCapSources = parseClaudeEffortCapSources(
           settingsResult && Result.isSuccess(settingsResult) ? settingsResult.success : undefined,
         );
+        const advisor = includeSettings
+          ? parseClaudeAdvisor(
+              settingsResult && Result.isSuccess(settingsResult)
+                ? settingsResult.success
+                : undefined,
+              settingsEnvironment,
+            )
+          : undefined;
         const account = init.account as
           | {
               readonly email?: string;
@@ -596,6 +635,7 @@ const probeClaudeCapabilities = (
           ...(init.models?.length ? { models: init.models } : {}),
           ...(usage ? { usage, usageCheckedAt } : {}),
           ...(effortCapSources ? { effortCapSources } : {}),
+          ...(advisor ? { advisor } : {}),
         } satisfies ClaudeCapabilitiesProbe;
       }).pipe(
         Effect.tap(() =>
@@ -914,7 +954,10 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
   });
   // Claude Code lists gateway models only while its one gateway cache holds this base URL, and
   // then all of them, including those already configured as custom models.
-  return hasNonCatalogModels ? provider : { ...provider, modelsIncomplete: true };
+  const withAdvisor = capabilities.advisor
+    ? { ...provider, advisor: capabilities.advisor }
+    : provider;
+  return hasNonCatalogModels ? withAdvisor : { ...withAdvisor, modelsIncomplete: true };
 });
 
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);
