@@ -38,6 +38,7 @@ export const THREAD_DETAILS_ITEMS = [
   { id: "artifacts", label: msg("Artifacts"), defaultVisible: true },
   { id: "promptCache", label: msg("Prompt cache"), defaultVisible: true },
   { id: "sessionUsage", label: msg("Session usage"), defaultVisible: true },
+  { id: "agentControls", label: msg("Agent controls"), defaultVisible: true },
 ] as const;
 
 export type ThreadDetailsItemId = (typeof THREAD_DETAILS_ITEMS)[number]["id"];
@@ -111,6 +112,7 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "artifacts", group: null, label: msg("Artifacts") },
   { id: "promptCache", group: null, label: msg("Prompt cache") },
   { id: "sessionUsage", group: null, label: msg("Session usage") },
+  { id: "agentControls", group: null, label: msg("Agent controls") },
 ] as const;
 
 export type ThreadDetailsBlockId = (typeof THREAD_DETAILS_BLOCKS)[number]["id"];

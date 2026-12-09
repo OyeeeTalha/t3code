@@ -4591,6 +4591,14 @@ export default function ChatView(props: ChatViewProps) {
                               ).length ?? 0,
                           }
                         : null,
+                    claudeControls:
+                      selectedProvider === "claudeAgent" && activeProviderInstanceId
+                        ? {
+                            providerInstanceId: activeProviderInstanceId,
+                            autoCompactThreshold: activeContextWindow?.autoCompactThreshold ?? null,
+                            busy: isWorking,
+                          }
+                        : null,
                   }}
                   taskList={detailsTaskList}
                   agents={{

@@ -22221,5 +22221,17 @@
   "557a658d15859999": "Turns",
   "77cfcdf0c342b880": "Session usage",
   "1adfdd96198cbffa": "Cache hit rate",
-  "295cde709c72262a": "Open usage →"
+  "295cde709c72262a": "Open usage →",
+  "ff279ef052cfef38": "Off",
+  "5b4565e9ca9c8fd4": ["At ", ["tokens"]],
+  "a88fd1308133c66d": "Claude default",
+  "d4e9d628ba03ca92": "Advisor off",
+  "30a56ffcae94e19f": "Follows your Claude settings",
+  "eaca482bd6c0b430": "Balanced",
+  "15c1c4e3ef58a2b5": "Deepest · priciest",
+  "375299cc41de5e8c": "Fastest",
+  "423c424c57f1c4d2": "Agent controls",
+  "24910dc71769381f": "Advisor",
+  "6dd8f53595712a5b": "Reviews plans",
+  "11b0d1e7634733fb": "Advisor model"
 }
