@@ -51,7 +51,7 @@ const failed = (check: PullRequestDetail["checks"][number]) =>
   check.status === "failure" || check.status === "cancelled";
 
 type ListFilter = "open" | "mine" | "agents" | "review";
-type Tab = "conversation" | "files" | "checks" | "commits";
+type Tab = "conversation" | "files" | "comments" | "checks" | "commits";
 
 export function GitPullsScreen({ environmentId, cwd }: GitScreenProps) {
   const gt = useGT();
@@ -243,6 +243,9 @@ function PullReview({
   const postComment = useAtomCommand(pullRequestEnvironment.comment, { reportFailure: false });
   const canComment = useAtomValue(pullRequestEnvironment.comment.permissionAtom(environmentId));
   const [tab, setTab] = useState<Tab>("conversation");
+  const [picked, setPicked] = useState<string | null>(null);
+  const pending = usePendingReviewComments(reference);
+  const removeDraft = usePullRequestReviewStore((store) => store.removeComment);
   const [busy, setBusy] = useState(false);
   const data = detail.data;
 
@@ -383,6 +386,11 @@ function PullReview({
   const tabs: ReadonlyArray<{ id: Tab; label: string; count: ReactNode; bad?: boolean }> = [
     { id: "conversation", label: gt`Conversation`, count: null },
     { id: "files", label: gt`Files`, count: data.changedFiles },
+    {
+      id: "comments",
+      label: gt`Comments`,
+      count: pending.length + (activity.data?.reviewThreads.length ?? 0),
+    },
     {
       id: "checks",
       label: gt`Checks`,
@@ -599,6 +607,20 @@ function PullReview({
               detail={data}
               reviewThreads={activity.data?.reviewThreads ?? []}
               onAsk={askInThread}
+              picked={picked}
+              onPick={setPicked}
+            />
+          ) : null}
+
+          {tab === "comments" ? (
+            <CommentsTab
+              threads={activity.data?.reviewThreads ?? []}
+              pending={pending}
+              onRemove={(id) => removeDraft(pullRequestReviewKey(reference), id)}
+              onOpen={(path) => {
+                setPicked(path);
+                setTab("files");
+              }}
             />
           ) : null}
 
@@ -845,11 +867,15 @@ function Files({
   detail,
   reviewThreads,
   onAsk,
+  picked,
+  onPick: setPicked,
 }: GitScreenProps & {
   readonly reference: PullRequestRef;
   readonly detail: PullRequestDetail;
   readonly reviewThreads: ReadonlyArray<PullRequestReviewThread>;
   readonly onAsk: ((prompt: string) => void) | null;
+  readonly picked: string | null;
+  readonly onPick: (path: string) => void;
 }) {
   const gt = useGT();
   const target = { environmentId, input: reference };
@@ -870,7 +896,6 @@ function Files({
   const addDraft = usePullRequestReviewStore((store) => store.addComment);
   const removeDraft = usePullRequestReviewStore((store) => store.removeComment);
   const reviewKey = pullRequestReviewKey(reference);
-  const [picked, setPicked] = useState<string | null>(null);
   // Presses shown before the host confirms them.
   const [pressed, setPressed] = useState<ReadonlyMap<string, boolean>>(new Map());
 
@@ -904,7 +929,7 @@ function Files({
 
   return (
     <div className="flex flex-wrap gap-3.5">
-      <div className="flex min-w-0 grow basis-55 flex-col gap-0.5">
+      <div className="flex min-w-0 grow basis-55 flex-col gap-0.5 xl:max-w-64">
         <FileTree
           files={files}
           selected={selected?.path}
@@ -1250,5 +1275,78 @@ function FailedCheck({
         </button>
       ) : null}
     </div>
+  );
+}
+
+function CommentsTab({
+  threads,
+  pending,
+  onRemove,
+  onOpen,
+}: {
+  readonly threads: ReadonlyArray<PullRequestReviewThread>;
+  readonly pending: ReadonlyArray<PendingReviewComment>;
+  readonly onRemove: (id: string) => void;
+  readonly onOpen: (path: string) => void;
+}) {
+  const gt = useGT();
+  const place = (path: string, line: number | null | undefined) =>
+    line ? `${path}:${line}` : path;
+  const row = "flex flex-col gap-1.5 rounded-mk-10 border border-mk-line bg-mk-panel px-3.5 py-3";
+  const head = "flex flex-wrap items-center gap-2 text-mk-12";
+  const where =
+    "min-w-0 cursor-pointer truncate text-left font-mk-mono text-mk-11h text-mk-muted hover:text-mk-fg";
+
+  if (pending.length === 0 && threads.length === 0) {
+    return <p className="text-mk-muted">{gt`No comments on this pull request yet`}</p>;
+  }
+
+  return (
+    <section aria-label={gt`Comments`} className="flex flex-col gap-2.5">
+      {pending.map((draft) => (
+        <div key={draft.id} className={row}>
+          <span className={head}>
+            <span className="rounded-full bg-mk-yellow/12 px-1.75 py-px text-mk-11 text-mk-yellow">
+              {gt`Pending`}
+            </span>
+            <button type="button" onClick={() => onOpen(draft.path)} className={where}>
+              {place(
+                draft.path,
+                draft.position.kind === "deleted" ? draft.position.oldLine : draft.position.newLine,
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => onRemove(draft.id)}
+              className="ml-auto cursor-pointer text-mk-11 text-mk-muted"
+            >
+              {gt`Remove`}
+            </button>
+          </span>
+          <span className="whitespace-pre-wrap text-mk-fg-2">{draft.body}</span>
+        </div>
+      ))}
+      {threads.map((thread) => (
+        <div key={thread.id} className={cn(row, thread.isResolved && "opacity-65")}>
+          <span className={head}>
+            <span className="font-medium">{thread.comments[0]?.author?.login}</span>
+            <button type="button" onClick={() => onOpen(thread.path)} className={where}>
+              {place(thread.path, thread.line)}
+            </button>
+            <span className="ml-auto text-mk-11 text-mk-muted">
+              {thread.isResolved ? gt`Resolved` : thread.isOutdated ? gt`Outdated` : gt`Open`}
+            </span>
+          </span>
+          {thread.comments.map((comment) => (
+            <span key={comment.id} className="text-mk-12 whitespace-pre-wrap text-mk-fg-2">
+              {thread.comments.length > 1 ? (
+                <span className="font-medium">{comment.author?.login} </span>
+              ) : null}
+              {comment.body.replace(/<!--[\s\S]*?-->/g, "").trim()}
+            </span>
+          ))}
+        </div>
+      ))}
+    </section>
   );
 }

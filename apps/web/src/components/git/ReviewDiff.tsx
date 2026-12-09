@@ -56,7 +56,7 @@ export function ReviewDiff({
   };
 
   return (
-    <div className="overflow-x-auto py-1.5">
+    <div className="@container overflow-x-auto py-1.5">
       <div className="w-max min-w-full font-mk-mono text-mk-11h leading-5">
         {hunks.map((hunk, hunkIndex) => (
           // oxlint-disable-next-line react/no-array-index-key -- a patch's hunks never reorder
@@ -96,7 +96,7 @@ export function ReviewDiff({
                     .map((draft) => (
                       <div
                         key={draft.id}
-                        className="sticky left-0 my-1 ml-14 flex w-xl max-w-[90%] flex-col gap-1 rounded-mk-10 border border-mk-line-2 bg-mk-panel px-3 py-2 font-sans text-mk-12 text-mk-fg"
+                        className="sticky left-0 my-1 ml-14 flex w-[min(36rem,calc(100cqw-4rem))] flex-col gap-1 rounded-mk-10 border border-mk-line-2 bg-mk-panel px-3 py-2 font-sans text-mk-12 text-mk-fg"
                       >
                         <span className="flex items-center gap-2 text-mk-11 text-mk-muted">
                           <span className="rounded-full bg-mk-yellow/12 px-1.75 py-px text-mk-yellow">
@@ -127,7 +127,7 @@ export function ReviewDiff({
                         onAdd({ ...comment, id: nextPendingReviewCommentId() });
                         close();
                       }}
-                      className="sticky left-0 my-1 ml-14 flex w-xl max-w-[90%] flex-col gap-2 rounded-mk-10 border border-mk-accent bg-mk-panel p-2.5 font-sans"
+                      className="sticky left-0 my-1 ml-14 flex w-[min(36rem,calc(100cqw-4rem))] flex-col gap-2 rounded-mk-10 border border-mk-accent bg-mk-panel p-2.5 font-sans"
                     >
                       <textarea
                         aria-label={gt`Comment on this line`}

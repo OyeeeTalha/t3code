@@ -23438,5 +23438,8 @@
   "a18c7dafddb7fbac": ["Your review · ", ["count"], " comments"],
   "8da2cb2319c96a81": "Discard",
   "dfd6fe914d4046a9": "Comment on this line",
-  "795f6b613f378165": "Remove"
+  "795f6b613f378165": "Remove",
+  "9fee73fef652b246": "Comments",
+  "caf7456719363b47": "No comments on this pull request yet",
+  "ab976ceff43cea22": "Outdated"
 }
