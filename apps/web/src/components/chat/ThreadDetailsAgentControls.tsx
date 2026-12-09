@@ -4,10 +4,13 @@ import {
   type EnvironmentId,
   ProviderDriverKind,
   type ProviderInstanceId,
+  type ServerProvider,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
+
+import { resolveAdvisor } from "./advisorState";
 
 import {
   useEnvironmentSettings,
@@ -32,6 +35,8 @@ export interface ClaudeControlsRef {
   readonly autoCompactThreshold: number | null;
   /** A change restarts the provider's sessions, so it waits for this thread to be idle. */
   readonly busy: boolean;
+  /** What the instance's saved Claude config gives new sessions, when the server could tell. */
+  readonly savedAdvisor: ServerProvider["advisor"];
 }
 
 export function ThreadDetailsAgentControls({
@@ -62,21 +67,27 @@ export function ThreadDetailsAgentControls({
   };
 
   const autoOn = config.autoCompact !== "off";
-  const advisorOn = config.advisorModel !== "default" && config.advisorModel !== "off";
+  const advisor = resolveAdvisor(config.advisorModel, controls.savedAdvisor);
+  const advisorOn = advisor.on === true;
+  const advisorUnknown = advisor.on === null;
   const autoHint = !autoOn
     ? gt({ context: "auto-compact is switched off" })`Off`
     : controls.autoCompactThreshold !== null
       ? gt`At ${{ tokens: formatMockTokens(controls.autoCompactThreshold, locale) }}`
       : gt`Claude default`;
-  const modelHint = !advisorOn
-    ? config.advisorModel === "off"
-      ? gt`Advisor off`
-      : gt`Follows your Claude settings`
-    : {
-        opus: gt({ context: "advisor model trait" })`Balanced`,
-        fable: gt`Deepest · priciest`,
-        sonnet: gt({ context: "advisor model trait" })`Fastest`,
-      }[config.advisorModel as (typeof ADVISORS)[number]["value"]];
+  const modelHint = advisorUnknown
+    ? gt`Follows your Claude settings`
+    : !advisorOn
+      ? config.advisorModel === "off"
+        ? gt`Advisor off`
+        : gt`Off in your Claude settings`
+      : advisor.alias
+        ? {
+            opus: gt({ context: "advisor model trait" })`Balanced`,
+            fable: gt`Deepest · priciest`,
+            sonnet: gt({ context: "advisor model trait" })`Fastest`,
+          }[advisor.alias]
+        : advisor.modelName;
 
   return (
     <MockBlock title={gt`Agent controls`}>
@@ -89,27 +100,28 @@ export function ThreadDetailsAgentControls({
       />
       <Row
         label={gt`Advisor`}
-        hint={gt`Reviews plans`}
+        hint={advisorUnknown ? gt`Default` : gt`Reviews plans`}
         checked={advisorOn}
+        unset={advisorUnknown}
         disabled={disabled}
-        onToggle={() => save({ advisorModel: advisorOn ? "off" : "opus" })}
+        onToggle={() => save({ advisorModel: advisorOn || advisorUnknown ? "off" : "opus" })}
       />
-      <div className={cn("flex flex-col gap-1.5", !advisorOn && "opacity-40")}>
+      <div className={cn("flex flex-col gap-1.5", advisor.on === false && "opacity-40")}>
         <span className="text-mk-muted">{gt`Advisor model`}</span>
         <div className="grid grid-cols-3 gap-1 rounded-mk-9 bg-mk-chip p-0.75">
-          {ADVISORS.map((advisor) => (
+          {ADVISORS.map((option) => (
             <button
-              key={advisor.value}
+              key={option.value}
               type="button"
-              aria-pressed={config.advisorModel === advisor.value}
-              disabled={disabled || !advisorOn}
-              onClick={() => save({ advisorModel: advisor.value })}
+              aria-pressed={advisor.alias === option.value}
+              disabled={disabled || advisor.on === false}
+              onClick={() => save({ advisorModel: option.value })}
               className={cn(
                 "h-7.5 cursor-pointer rounded-mk-7 font-medium disabled:cursor-default",
-                config.advisorModel === advisor.value ? "bg-mk-raised text-mk-fg" : "text-mk-muted",
+                advisor.alias === option.value ? "bg-mk-raised text-mk-fg" : "text-mk-muted",
               )}
             >
-              {advisor.name}
+              {option.name}
             </button>
           ))}
         </div>
@@ -123,6 +135,8 @@ function Row(props: {
   readonly label: string;
   readonly hint: string;
   readonly checked: boolean;
+  /** Neither on nor off: Claude's own default decides. */
+  readonly unset?: boolean;
   readonly disabled: boolean;
   readonly onToggle: () => void;
 }) {
@@ -141,7 +155,11 @@ function Row(props: {
         onClick={props.onToggle}
         className={cn(
           "flex h-5 w-9 shrink-0 cursor-pointer rounded-full p-0.5 disabled:cursor-default disabled:opacity-60",
-          props.checked ? "justify-end bg-mk-accent" : "justify-start bg-mk-off",
+          props.checked
+            ? "justify-end bg-mk-accent"
+            : props.unset
+              ? "justify-center bg-mk-off"
+              : "justify-start bg-mk-off",
         )}
       >
         <span className="size-4 rounded-full" style={{ background: "#ffffff" }} />

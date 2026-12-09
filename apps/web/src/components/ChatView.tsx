@@ -4553,6 +4553,9 @@ export default function ChatView(props: ChatViewProps) {
                             providerInstanceId: activeProviderInstanceId,
                             autoCompactThreshold: activeContextWindow?.autoCompactThreshold ?? null,
                             busy: isWorking,
+                            savedAdvisor: providerStatuses.find(
+                              (provider) => provider.instanceId === activeProviderInstanceId,
+                            )?.advisor,
                           }
                         : null,
                   }}
