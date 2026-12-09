@@ -260,6 +260,7 @@ const RPC_AGGREGATES = {
   [WS_METHODS.gitWorkspaceChanges]: "git",
   [WS_METHODS.gitWorkspaceAgentFiles]: "git",
   [WS_METHODS.gitWorkspaceCheckLog]: "git",
+  [WS_METHODS.gitWorkspaceBranchDiff]: "git",
   [WS_METHODS.gitWorkspacePrDraft]: "git",
   [WS_METHODS.gitWorkspaceWritePr]: "git",
   [WS_METHODS.gitWorkspaceCreatePr]: "git",

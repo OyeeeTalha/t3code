@@ -33,6 +33,7 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { toastManager } from "../ui/toast";
+import { GitBranchDiff } from "./GitBranchDiff";
 import { reportGitResult } from "./gitActions";
 import { GitHeader, type GitScreenProps } from "./GitHeader";
 import { applyMarkdownTool, type MarkdownTool } from "./markdownEdit";
@@ -421,6 +422,9 @@ export function GitCreatePrScreen({ environmentId, cwd }: GitScreenProps) {
               </button>
             </div>
           </div>
+          {info && commits.length > 0 ? (
+            <GitBranchDiff environmentId={environmentId} cwd={cwd} base={info.base} />
+          ) : null}
         </main>
 
         <aside

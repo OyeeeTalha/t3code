@@ -4352,6 +4352,8 @@ export const layerWsRpc = (
         [WS_METHODS.gitWorkspaceAgentFiles]: (input) =>
           inGitWorkspace(GitWorkspace.agentFiles(input)),
         [WS_METHODS.gitWorkspaceCheckLog]: (input) => inGitWorkspace(GitWorkspace.checkLog(input)),
+        [WS_METHODS.gitWorkspaceBranchDiff]: (input) =>
+          inGitWorkspace(GitWorkspace.branchDiff(input)),
         [WS_METHODS.gitWorkspaceRun]: (input) =>
           // Only actions that move HEAD or rewrite files can pull work out from under an agent.
           (GitWorkspace.rewritesCheckout(input.action)

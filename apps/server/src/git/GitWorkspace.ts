@@ -1,6 +1,7 @@
 import {
   type GitWorkspaceActionInput,
   type GitWorkspaceAgentFilesInput,
+  type GitWorkspaceBranchDiffInput,
   type GitWorkspaceChange,
   type GitWorkspaceFileDiffInput,
   GitCommandError,
@@ -721,6 +722,63 @@ export const agentFiles = Effect.fn("GitWorkspace.agentFiles")(function* ({
     return agentFromTrailers(trailers) ? files.filter((file) => file !== "") : [];
   });
   return { paths: [...new Set(paths)] };
+});
+
+export const branchDiff = Effect.fn("GitWorkspace.branchDiff")(function* ({
+  cwd,
+  base,
+  path,
+}: GitWorkspaceBranchDiffInput) {
+  const read = (args: ReadonlyArray<string>, options?: Partial<GitVcsDriver.ExecuteGitInput>) =>
+    run("GitWorkspace.branchDiff", cwd, args, {
+      allowNonZeroExit: true,
+      maxOutputBytes: MAX_LIST_BYTES,
+      appendTruncationMarker: true,
+      ...options,
+    });
+  // Full ref names, so a base that looks like an option is never read as one.
+  const known = new Set(
+    lines(
+      yield* read([
+        "for-each-ref",
+        "--format=%(refname)",
+        `refs/remotes/origin/${base}`,
+        `refs/heads/${base}`,
+      ]),
+    ),
+  );
+  const baseRef = [`refs/remotes/origin/${base}`, `refs/heads/${base}`].find((ref) =>
+    known.has(ref),
+  );
+  if (baseRef === undefined) return { files: [], path: null, patch: "" };
+  const numstat = yield* read([
+    "diff",
+    "--numstat",
+    "-z",
+    "--no-renames",
+    `${baseRef}...HEAD`,
+    "--",
+  ]);
+  const files = numstat
+    .split("\0")
+    .filter((entry) => entry.includes("\t"))
+    .map((entry) => {
+      const [additions, deletions, ...name] = entry.replace(/^\n/, "").split("\t");
+      return {
+        path: name.join("\t"),
+        // Git writes "-" for binary files.
+        additions: Number(additions) || 0,
+        deletions: Number(deletions) || 0,
+      };
+    });
+  const shown = path ?? files[0]?.path ?? null;
+  const patch =
+    shown === null
+      ? ""
+      : yield* read(["diff", ...DIFF_FLAGS, `${baseRef}...HEAD`, "--", `:(literal)${shown}`], {
+          maxOutputBytes: MAX_PATCH_BYTES,
+        });
+  return { files, path: shown, patch };
 });
 
 const JOB_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/actions\/runs\/\d+\/job\/(\d+)/;

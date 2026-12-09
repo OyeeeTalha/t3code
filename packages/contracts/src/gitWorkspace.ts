@@ -380,3 +380,18 @@ export type GitWorkspaceCheckLogInput = typeof GitWorkspaceCheckLogInput.Type;
 /** The end of a failed job's log. Empty when the host does not give one. */
 export const GitWorkspaceCheckLog = Schema.Struct({ log: Schema.String });
 export type GitWorkspaceCheckLog = typeof GitWorkspaceCheckLog.Type;
+
+export const GitWorkspaceBranchDiffInput = Schema.Struct({
+  ...GitWorkspaceCwdFields,
+  base: TrimmedNonEmptyString,
+  path: Schema.optionalKey(Schema.String),
+});
+export type GitWorkspaceBranchDiffInput = typeof GitWorkspaceBranchDiffInput.Type;
+
+/** What a pull request from the checked out branch into `base` would change. */
+export const GitWorkspaceBranchDiff = Schema.Struct({
+  files: Schema.Array(GitWorkspaceFileStat),
+  path: Schema.NullOr(Schema.String),
+  patch: Schema.String,
+});
+export type GitWorkspaceBranchDiff = typeof GitWorkspaceBranchDiff.Type;

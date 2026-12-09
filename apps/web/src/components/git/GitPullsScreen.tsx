@@ -9,7 +9,7 @@ import type {
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { gitWorkspaceEnvironment } from "../../state/gitWorkspace";
@@ -55,6 +55,11 @@ export function GitPullsScreen({ environmentId, cwd }: GitScreenProps) {
   const list = usePullRequestList(
     project ? [{ environmentId, input: { state: "open", projectId: project.id, limit: 50 } }] : [],
   );
+  // A list read before the pull request existed, or before GitHub was signed in, would otherwise
+  // stay until its cache expires.
+  const refreshList = useEffectEvent(() => list.refresh());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refetches the pull requests each time the screen opens
+  useEffect(() => refreshList(), []);
   const [filter, setFilter] = useState<ListFilter>("open");
   const entries = list.data?.entries ?? [];
   const selected =
@@ -116,9 +121,20 @@ export function GitPullsScreen({ environmentId, cwd }: GitScreenProps) {
           ))}
           {entries.length === 0 ? (
             <p className="text-mk-muted">
-              {list.isPending ? gt`Loading pull requests` : gt`No open pull requests.`}
+              {!project
+                ? gt`Add this folder as a project to see its pull requests.`
+                : list.isPending
+                  ? gt`Loading pull requests`
+                  : gt`No open pull requests.`}
             </p>
           ) : null}
+          <button
+            type="button"
+            onClick={() => list.refresh()}
+            className="h-6.5 cursor-pointer self-start rounded-full border border-mk-line px-2.5 text-mk-12 text-mk-muted"
+          >
+            {gt`Refresh`}
+          </button>
           {entries.map((entry) => (
             <button
               key={entry.number}

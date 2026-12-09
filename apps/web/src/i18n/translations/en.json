@@ -23126,5 +23126,8 @@
   "6dd8f53595712a5b": "Reviews plans",
   "11b0d1e7634733fb": "Advisor model",
   "588711488a177bd0": "Off in your Claude settings",
-  "fe77169a0904da89": "No artifacts in this thread yet"
+  "fe77169a0904da89": "No artifacts in this thread yet",
+  "611d304af6b2601a": ["Changes · ", ["count"], " files"],
+  "5ee03caee6390210": "No text changes to show for this file",
+  "79bd4ee29f67e3d1": "Add this folder as a project to see its pull requests."
 }

@@ -8,7 +8,7 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { BookIcon, ChevronDownIcon, SearchIcon } from "lucide-react";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useEffect, useEffectEvent, useState } from "react";
 
 import { cn, randomUUID } from "../../lib/utils";
 import { gitWorkspaceEnvironment } from "../../state/gitWorkspace";
@@ -91,6 +91,10 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
     }),
   );
   const status = useEnvironmentQuery(vcsEnvironment.status({ environmentId, input }));
+  // The pull request behind "Open PR" may have been opened after this was last read.
+  const refreshStatus = useEffectEvent(() => status.refresh());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refetches the pull request each time the screen opens
+  useEffect(() => refreshStatus(), []);
   const commits = log.data?.commits ?? [];
   const checks = useEnvironmentQuery(
     commits.length > 0
@@ -368,19 +372,24 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
                     )}
                   >
                     {row ? <Graph row={row} hollow={false} /> : <span />}
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      {commit.refs.slice(0, 3).map((ref) => (
+                    <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
+                      {commit.refs.slice(0, 2).map((ref) => (
                         <span
                           key={ref}
                           className={cn(
-                            "shrink-0 rounded-mk-5 border px-1.5 py-px font-mk-mono text-mk-10h",
+                            "max-w-36 shrink-0 truncate rounded-mk-5 border px-1.5 py-px font-mk-mono text-mk-10h",
                             refTone(ref, branch),
                           )}
                         >
                           {ref.replace(/^tag: /, "")}
                         </span>
                       ))}
-                      <span className="truncate">{commit.subject}</span>
+                      {commit.refs.length > 2 ? (
+                        <span className="shrink-0 font-mk-mono text-mk-10h text-mk-muted">
+                          +{commit.refs.length - 2}
+                        </span>
+                      ) : null}
+                      <span className="min-w-12 flex-1 truncate">{commit.subject}</span>
                     </span>
                     <span className="flex min-w-0 items-center gap-1.5 text-mk-12 text-mk-muted">
                       <span

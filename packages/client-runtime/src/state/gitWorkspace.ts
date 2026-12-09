@@ -71,6 +71,11 @@ export function createGitWorkspaceEnvironmentAtoms<R, E>(
       tag: WS_METHODS.gitWorkspaceCheckLog,
       staleTimeMs: 60_000,
     }),
+    branchDiff: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-workspace:branch-diff",
+      tag: WS_METHODS.gitWorkspaceBranchDiff,
+      staleTimeMs: 10_000,
+    }),
     suggestCommit: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:git-workspace:suggest-commit",
       tag: WS_METHODS.gitWorkspaceSuggestCommit,

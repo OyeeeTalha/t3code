@@ -238,6 +238,7 @@ export const RPC_REQUIRED_SCOPES = {
   [WS_METHODS.gitWorkspaceChanges]: AuthFilesystemReadScope,
   [WS_METHODS.gitWorkspaceAgentFiles]: AuthFilesystemReadScope,
   [WS_METHODS.gitWorkspaceCheckLog]: AuthFilesystemReadScope,
+  [WS_METHODS.gitWorkspaceBranchDiff]: AuthFilesystemReadScope,
   [WS_METHODS.gitWorkspacePrDraft]: AuthFilesystemReadScope,
   [WS_METHODS.gitWorkspaceConflicts]: AuthFilesystemReadScope,
   [WS_METHODS.gitWorkspaceConflictFile]: AuthFilesystemReadScope,
