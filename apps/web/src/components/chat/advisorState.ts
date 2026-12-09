@@ -1,6 +1,6 @@
 import type { ClaudeSettings, ServerProvider } from "@t3tools/contracts";
 
-export const ADVISOR_ALIASES = ["opus", "fable", "sonnet"] as const;
+const ADVISOR_ALIASES = ["opus", "fable", "sonnet"] as const;
 export type AdvisorAlias = (typeof ADVISOR_ALIASES)[number];
 
 /** `on` is null when neither T3 nor the Claude config says, so Claude's own default applies. */

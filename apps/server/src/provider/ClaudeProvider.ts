@@ -391,7 +391,7 @@ const ENV_TRUE = new Set(["1", "true", "yes", "on"]);
  * environment disables the tool. Anything else is Claude's own default, which depends on the
  * account, so it is left unknown.
  */
-export function parseClaudeAdvisor(
+function parseClaudeAdvisor(
   settings: { readonly effective?: unknown } | undefined,
   environment: Readonly<Record<string, unknown>>,
 ): ServerProvider["advisor"] {
