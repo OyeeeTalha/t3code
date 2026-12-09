@@ -333,6 +333,7 @@ function Panel({
         onDeleteProjectScript={scriptResult}
         usage={{ providers: [] } as never}
         agents={{ agents: [] } as never}
+        compaction={{} as never}
         taskList={null}
         artifacts={{ turnItems: [] } as never}
       />

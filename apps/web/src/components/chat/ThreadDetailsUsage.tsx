@@ -33,6 +33,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import { type ContextCompaction, ThreadDetailsContextGauge } from "./ThreadDetailsContextGauge";
 import {
   nextPoolReset,
   poolSources,
@@ -184,8 +185,17 @@ function UsageAccessRow({
   );
 }
 
-/** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
-export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
+/** The thread's context window. The fill is context used; the tick marks auto-compaction. */
+export function ThreadDetailsContext({
+  usage,
+  compact,
+  compaction,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  /** A card short on room shows one row instead of the gauge. */
+  readonly compact: boolean;
+  readonly compaction: ContextCompaction;
+}) {
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
     maxTokens !== null && usage.usedPercentage !== null
@@ -201,6 +211,16 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
   const locale = useLocale();
   const formattingLocale = useFormattingLocale();
   const usedTokens = formatContextWindowTokens(usage.usedTokens, formattingLocale);
+  if (!compact && used !== null && maxTokens !== null) {
+    return (
+      <ThreadDetailsContextGauge
+        usage={usage}
+        used={used}
+        maxTokens={maxTokens}
+        compaction={compaction}
+      />
+    );
+  }
   return (
     <ThreadDetailsSection
       headingId="thread-details-context-heading"
