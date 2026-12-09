@@ -38,6 +38,9 @@ jobs:
       - name: Build installer
         env:
           T3CODE_DESKTOP_KEEP_STAGE: "true"
+          # Skips the ~83 server-compile-cache files, which a native Windows build
+          # generates but the 80-file payload limit (set for Linux-built releases) rejects.
+          T3CODE_DESKTOP_UNTRUSTED_BUNDLE: "true"
         run: vp run dist:desktop:win:x64
 
       - name: List packaged files
