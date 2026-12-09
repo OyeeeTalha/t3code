@@ -17,6 +17,11 @@ const FEATURES: ReadonlyArray<{ key: BooleanSetting; title: string; description:
     description: msg("Commit graph with checks, agent commits and file diffs."),
   },
   {
+    key: "gitChanges",
+    title: msg("Git changes"),
+    description: msg("Stage files and hunks, then commit with a written message."),
+  },
+  {
     key: "usageDashboard",
     title: msg("New usage page"),
     description: msg("Summary cards, daily tokens, cache efficiency and top threads."),

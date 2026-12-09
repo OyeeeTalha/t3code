@@ -4,6 +4,7 @@ import { msg } from "gt-react";
 /** The workspace's tabs. Each has its own off switch under Settings > Fork features. */
 export const GIT_SCREENS = [
   { tab: "history", setting: "gitHistory", label: msg("History") },
+  { tab: "changes", setting: "gitChanges", label: msg("Changes") },
 ] as const satisfies ReadonlyArray<{
   tab: string;
   setting: keyof ClientSettings;

@@ -15,7 +15,7 @@ export function DiffText({ patch }: { readonly patch: string }) {
   const lines = (start === -1 ? patch : patch.slice(start)).replace(/\n$/, "").split("\n");
   return (
     <div className="overflow-x-auto py-1.5">
-      <div className="w-max min-w-full font-mk-mono text-mk-11 leading-5">
+      <div className="w-max min-w-full font-mk-mono text-mk-11h leading-5">
         {lines.map((line, index) => (
           // oxlint-disable-next-line react/no-array-index-key -- a patch's lines never reorder
           <div key={index} className={cn("px-3 whitespace-pre", lineTone(line))}>

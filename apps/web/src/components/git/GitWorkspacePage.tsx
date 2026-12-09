@@ -1,15 +1,18 @@
 import { useSearch } from "@tanstack/react-router";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react";
+import type { ReactNode } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";
 import { AppRouteModal, AppRouteModalClose } from "../AppRouteModal";
+import { GitChangesScreen } from "./GitChangesScreen";
 import { GitHistoryScreen } from "./GitHistoryScreen";
 import { enabledGitScreens, type GitTab } from "./gitScreens";
 import type { GitScreenProps } from "./GitHeader";
 
-const SCREENS: Record<GitTab, (props: GitScreenProps) => React.ReactNode> = {
+const SCREENS: Record<GitTab, (props: GitScreenProps) => ReactNode> = {
   history: GitHistoryScreen,
+  changes: GitChangesScreen,
 };
 
 export function GitWorkspacePage() {

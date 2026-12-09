@@ -28,6 +28,12 @@
   --mk-red: #dc2626;
   --mk-blue: #0369a1;
   --mk-purple: #6d28d9;
+  --mk-purple-fg: #5b21b6;
+  --mk-purple-line: #c4b5fd;
+  --mk-red-line: #fecaca;
+  --mk-gutter: #a1a1aa;
+  --mk-accent-fg: #c2410c;
+  --mk-accent-line: #fed7aa;
 }
 
 .dark {
@@ -59,6 +65,12 @@
   --mk-red: #f87171;
   --mk-blue: #7dd3fc;
   --mk-purple: #c4b5fd;
+  --mk-purple-fg: #d9cffe;
+  --mk-purple-line: #4a3b6b;
+  --mk-red-line: #3a2626;
+  --mk-gutter: #55555c;
+  --mk-accent-fg: #f2a07f;
+  --mk-accent-line: #3a2a22;
 }
 
 @theme inline {
@@ -92,13 +104,23 @@
   --color-mk-red: var(--mk-red);
   --color-mk-blue: var(--mk-blue);
   --color-mk-purple: var(--mk-purple);
+  --color-mk-purple-fg: var(--mk-purple-fg);
+  --color-mk-purple-line: var(--mk-purple-line);
+  --color-mk-red-line: var(--mk-red-line);
+  --color-mk-gutter: var(--mk-gutter);
+  --color-mk-accent-fg: var(--mk-accent-fg);
+  --color-mk-accent-line: var(--mk-accent-line);
 
   --font-mk: "Inter Variable", Inter, system-ui, sans-serif;
   --font-mk-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
 
   --text-mk-10: 10px;
+  /* `h` is the half pixel the designs use between two whole sizes. */
+  --text-mk-10h: 10.5px;
   --text-mk-11: 11px;
+  --text-mk-11h: 11.5px;
   --text-mk-12: 12px;
+  --text-mk-12h: 12.5px;
   --text-mk-13: 13px;
   --text-mk-14: 14px;
   --text-mk-15: 15px;

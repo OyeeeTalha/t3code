@@ -17,7 +17,9 @@ const twMerge = extendTailwindMerge({
         "3xs",
         "4xs",
         "5xs",
-        ...[10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 24, 26, 28, 34].map((px) => `mk-${px}`),
+        ...[10, "10h", 11, "11h", 12, "12h", 13, 14, 15, 16, 17, 18, 20, 24, 26, 28, 34].map(
+          (px) => `mk-${px}`,
+        ),
       ],
     },
     classGroups: { "bg-image": [{ bg: ["composer-seam-below", "composer-seam-above"] }] },

@@ -4332,11 +4332,15 @@ export const layerWsRpc = (
         [WS_METHODS.gitWorkspaceLog]: (input) => inGitWorkspace(GitWorkspace.log(input)),
         [WS_METHODS.gitWorkspaceCommit]: (input) => inGitWorkspace(GitWorkspace.commit(input)),
         [WS_METHODS.gitWorkspaceChecks]: (input) => inGitWorkspace(GitWorkspace.checks(input)),
+        [WS_METHODS.gitWorkspaceChanges]: (input) => inGitWorkspace(GitWorkspace.changes(input)),
+        [WS_METHODS.gitWorkspaceFileDiff]: (input) => inGitWorkspace(GitWorkspace.fileDiff(input)),
+        [WS_METHODS.gitWorkspaceSuggestCommit]: (input) =>
+          gitWorkflow.suggestStagedCommitMessage(input),
         [WS_METHODS.gitWorkspaceRun]: (input) =>
-          // Everything but a fetch moves HEAD or the working tree under any running agent.
-          (input.action.kind === "fetch"
-            ? Effect.void
-            : assertCheckoutIdle("GitWorkspace.run", input.cwd)
+          // Only actions that move HEAD or rewrite files can pull work out from under an agent.
+          (GitWorkspace.rewritesCheckout(input.action)
+            ? assertCheckoutIdle("GitWorkspace.run", input.cwd)
+            : Effect.void
           ).pipe(
             Effect.andThen(inGitWorkspace(GitWorkspace.runAction(input))),
             Effect.ensuring(refreshGitStatus(input.cwd).pipe(Effect.ignore({ log: true }))),

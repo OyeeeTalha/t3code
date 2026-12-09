@@ -1,5 +1,8 @@
 import {
   type GitWorkspaceActionInput,
+  type GitWorkspaceChange,
+  type GitWorkspaceFileDiffInput,
+  GitCommandError,
   type GitWorkspaceCheck,
   type GitWorkspaceChecksInput,
   type GitWorkspaceCommitInput,
@@ -14,8 +17,20 @@ import * as Schema from "effect/Schema";
 
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
+import { withGitCheckoutLease } from "../workspace/workspaceLease.ts";
 
 const MAX_PATCH_BYTES = 200_000;
+const MAX_LIST_BYTES = 4_000_000;
+const MAX_COUNTED_UNTRACKED = 50;
+const COMMIT_TIMEOUT_MS = 10 * 60_000;
+const DIFF_FLAGS = [
+  "--no-color",
+  "--no-ext-diff",
+  "--no-textconv",
+  "--no-renames",
+  "--src-prefix=a/",
+  "--dst-prefix=b/",
+];
 const AGENT_NAME = /claude|codex|anthropic|openai|copilot|cursor/i;
 const FIELD = "\x1f";
 const RECORD = "\x1e";
@@ -243,10 +258,165 @@ export const commit = Effect.fn("GitWorkspace.commit")(function* ({
   };
 });
 
-export const runAction = Effect.fn("GitWorkspace.runAction")(function* ({
+const repositoryRoot = Effect.fnUntraced(function* (cwd: string) {
+  return (yield* run("GitWorkspace.root", cwd, ["rev-parse", "--show-toplevel"])).trim();
+});
+
+const CONFLICT_CODES = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
+
+type ChangeStatus = GitWorkspaceChange["status"];
+const changeStatus = (letter: string): ChangeStatus =>
+  letter === "A" || letter === "D" || letter === "T" ? letter : "M";
+
+/** `git status --porcelain=v1 -z --no-renames`, split into the index and the working tree. */
+export function parseStatus(output: string) {
+  const staged: Array<{ path: string; status: ChangeStatus; untracked: boolean }> = [];
+  const unstaged: typeof staged = [];
+  for (const entry of output.split("\0")) {
+    if (entry.length < 4) continue;
+    const code = entry.slice(0, 2);
+    const path = entry.slice(3);
+    if (code === "??") unstaged.push({ path, status: "A", untracked: true });
+    else if (CONFLICT_CODES.has(code)) unstaged.push({ path, status: "U", untracked: false });
+    else {
+      if (code[0] !== " ") {
+        staged.push({ path, status: changeStatus(code[0]!), untracked: false });
+      }
+      if (code[1] !== " ") {
+        unstaged.push({ path, status: changeStatus(code[1]!), untracked: false });
+      }
+    }
+  }
+  return { staged, unstaged };
+}
+
+const parseNumstat = (output: string) => {
+  const counts = new Map<string, { additions: number | null; deletions: number | null }>();
+  for (const entry of output.split("\0")) {
+    const [additions, deletions, ...path] = entry.split("\t");
+    if (additions === undefined || deletions === undefined) continue;
+    counts.set(path.join("\t"), {
+      additions: additions === "-" ? null : Number(additions),
+      deletions: deletions === "-" ? null : Number(deletions),
+    });
+  }
+  return counts;
+};
+
+export const changes = Effect.fn("GitWorkspace.changes")(function* ({ cwd }: GitWorkspaceInput) {
+  const root = yield* repositoryRoot(cwd);
+  const read = (args: ReadonlyArray<string>, options?: Partial<GitVcsDriver.ExecuteGitInput>) =>
+    run("GitWorkspace.changes", root, args, {
+      maxOutputBytes: MAX_LIST_BYTES,
+      appendTruncationMarker: true,
+      ...options,
+    });
+  const [status, stagedStat, unstagedStat, branch, remote, last] = yield* Effect.all(
+    [
+      read(["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all"]),
+      read(["diff", "--cached", "--numstat", "-z", "--no-renames"]),
+      read(["diff", "--numstat", "-z", "--no-renames"]),
+      read(["symbolic-ref", "--quiet", "--short", "HEAD"], { allowNonZeroExit: true }),
+      read(["remote", "get-url", "origin"], { allowNonZeroExit: true }),
+      read(["log", "-1", `--format=%H${FIELD}%aI${FIELD}%s${FIELD}%b`], {
+        allowNonZeroExit: true,
+      }),
+    ],
+    { concurrency: "unbounded" },
+  );
+  const parsed = parseStatus(status);
+  const stagedCounts = parseNumstat(stagedStat);
+  const unstagedCounts = parseNumstat(unstagedStat);
+  const uncounted = { additions: null, deletions: null };
+  const unstaged = yield* Effect.forEach(
+    parsed.unstaged,
+    (change, index) =>
+      change.untracked && index < MAX_COUNTED_UNTRACKED
+        ? read(["diff", "--no-index", "--numstat", "--", "/dev/null", change.path], {
+            allowNonZeroExit: true,
+          }).pipe(
+            Effect.map((output) => {
+              const [additions] = output.split("\t");
+              return additions === "-" || additions === ""
+                ? { ...change, ...uncounted }
+                : { ...change, additions: Number(additions), deletions: 0 };
+            }),
+          )
+        : Effect.succeed({ ...change, ...(unstagedCounts.get(change.path) ?? uncounted) }),
+    { concurrency: 8 },
+  );
+  const [sha, authoredAt, subject, body] = last.split(FIELD);
+  return {
+    repository: repositoryName(remote) ?? root.split(/[/\\]/).at(-1) ?? root,
+    branch: branch.trim() || null,
+    staged: parsed.staged.map((change) => ({
+      ...change,
+      ...(stagedCounts.get(change.path) ?? uncounted),
+    })),
+    unstaged,
+    lastCommit:
+      sha && authoredAt
+        ? { sha, authoredAt, subject: subject ?? "", body: (body ?? "").trim() }
+        : null,
+  };
+});
+
+export const fileDiff = Effect.fn("GitWorkspace.fileDiff")(function* ({
   cwd,
-  action,
-}: GitWorkspaceActionInput) {
+  path,
+  source,
+}: GitWorkspaceFileDiffInput) {
+  const git = yield* GitVcsDriver.GitVcsDriver;
+  const root = yield* repositoryRoot(cwd);
+  // `--no-index` reads any file on the host, so only a file Git lists as untracked may use it.
+  if (source === "untracked") {
+    const listed = yield* run("GitWorkspace.fileDiff", root, [
+      "--literal-pathspecs",
+      "ls-files",
+      "--others",
+      "--exclude-standard",
+      "--",
+      path,
+    ]);
+    if (listed === "") return { patch: "", truncated: false };
+  }
+  const result = yield* git.execute({
+    operation: "GitWorkspace.fileDiff",
+    cwd: root,
+    args:
+      source === "untracked"
+        ? ["diff", "--no-index", ...DIFF_FLAGS, "--", "/dev/null", path]
+        : [
+            "--literal-pathspecs",
+            "diff",
+            ...(source === "staged" ? ["--cached"] : []),
+            ...DIFF_FLAGS,
+            "--",
+            path,
+          ],
+    allowNonZeroExit: source === "untracked",
+    maxOutputBytes: MAX_PATCH_BYTES,
+    appendTruncationMarker: true,
+  });
+  return { patch: result.stdout, truncated: result.stdoutTruncated };
+});
+
+const APPLY_ARGS = {
+  stage: ["apply", "--cached"],
+  unstage: ["apply", "--cached", "--reverse"],
+  discard: ["apply", "--reverse"],
+} as const;
+
+export const rewritesCheckout = (action: GitWorkspaceActionInput["action"]) =>
+  action.kind === "checkout" ||
+  action.kind === "cherryPick" ||
+  action.kind === "revert" ||
+  (action.kind === "applyPatch" && action.target === "discard");
+
+const performAction = Effect.fnUntraced(function* (
+  { cwd, action }: GitWorkspaceActionInput,
+  root: string,
+) {
   const write = (args: ReadonlyArray<string>) =>
     run(`GitWorkspace.${action.kind}`, cwd, args, { timeoutMs: 120_000 });
   switch (action.kind) {
@@ -262,7 +432,59 @@ export const runAction = Effect.fn("GitWorkspace.runAction")(function* ({
     case "revert":
       yield* write(["revert", "--no-edit", action.sha]);
       return;
+    case "stage":
+    case "unstage": {
+      const command = action.kind === "stage" ? ["add", "-A"] : ["reset", "-q"];
+      yield* run(`GitWorkspace.${action.kind}`, root, [
+        "--literal-pathspecs",
+        ...command,
+        "--",
+        ...action.paths,
+      ]);
+      return;
+    }
+    case "applyPatch":
+      // From a subdirectory `git apply` silently skips the files outside it.
+      yield* run(
+        "GitWorkspace.applyPatch",
+        root,
+        [...APPLY_ARGS[action.target], "--whitespace=nowarn", "-"],
+        { stdin: action.patch },
+      );
+      return;
+    case "commit": {
+      const git = yield* GitVcsDriver.GitVcsDriver;
+      yield* git
+        .commit(cwd, action.subject, action.body, {
+          amend: action.amend,
+          signoff: action.signoff,
+          timeoutMs: COMMIT_TIMEOUT_MS,
+        })
+        .pipe(
+          Effect.catchTags({
+            GitNothingToCommitError: () =>
+              Effect.fail(
+                new GitCommandError({
+                  operation: "GitWorkspace.commit",
+                  command: "git commit",
+                  cwd,
+                  detail: "Nothing is staged.",
+                }),
+              ),
+          }),
+        );
+      return;
+    }
   }
+});
+
+export const runAction = Effect.fn("GitWorkspace.runAction")(function* (
+  input: GitWorkspaceActionInput,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const root = yield* repositoryRoot(input.cwd);
+  const realRoot = yield* fs.realPath(root).pipe(Effect.orElseSucceed(() => root));
+  return yield* withGitCheckoutLease(realRoot, performAction(input, root));
 });
 
 type CheckNode = {

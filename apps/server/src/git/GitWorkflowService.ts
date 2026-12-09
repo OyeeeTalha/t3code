@@ -28,6 +28,8 @@ import {
   type VcsStatusLocalResult,
   type VcsStatusRemoteResult,
   type VcsStatusResult,
+  type GitWorkspaceCommitMessage,
+  type GitWorkspaceSuggestCommitInput,
 } from "@t3tools/contracts";
 
 import { trimAsciiWhitespace } from "@t3tools/contracts";
@@ -82,6 +84,9 @@ export class GitWorkflowService extends Context.Service<
       input: GitRunStackedActionInput,
       options?: GitManager.GitRunStackedActionOptions,
     ) => Effect.Effect<GitRunStackedActionResult, GitManagerServiceError>;
+    readonly suggestStagedCommitMessage: (
+      input: GitWorkspaceSuggestCommitInput,
+    ) => Effect.Effect<GitWorkspaceCommitMessage, GitManagerServiceError>;
     readonly resolvePullRequest: (
       input: GitPullRequestRefInput,
     ) => Effect.Effect<GitResolvePullRequestResult, GitManagerServiceError>;
@@ -453,6 +458,10 @@ export const make = Effect.gen(function* () {
         ),
       );
     }),
+    suggestStagedCommitMessage: routeGitManager(
+      "GitWorkflowService.suggestStagedCommitMessage",
+      gitManager.suggestStagedCommitMessage,
+    ),
     resolvePullRequest: routeGitManager(
       "GitWorkflowService.resolvePullRequest",
       gitManager.resolvePullRequest,

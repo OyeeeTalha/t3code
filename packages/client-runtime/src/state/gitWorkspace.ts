@@ -28,6 +28,20 @@ export function createGitWorkspaceEnvironmentAtoms<R, E>(
       tag: WS_METHODS.gitWorkspaceChecks,
       staleTimeMs: 30_000,
     }),
+    changes: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-workspace:changes",
+      tag: WS_METHODS.gitWorkspaceChanges,
+      staleTimeMs: 2_000,
+    }),
+    fileDiff: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-workspace:file-diff",
+      tag: WS_METHODS.gitWorkspaceFileDiff,
+      staleTimeMs: 2_000,
+    }),
+    suggestCommit: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:git-workspace:suggest-commit",
+      tag: WS_METHODS.gitWorkspaceSuggestCommit,
+    }),
     run: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:git-workspace:run",
       tag: WS_METHODS.gitWorkspaceRun,

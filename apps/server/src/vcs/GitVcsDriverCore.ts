@@ -5046,7 +5046,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
                   }),
               ),
             );
-            if (!merging) {
+            if (!merging && !options?.amend) {
               return yield* new GitVcsDriver.GitNothingToCommitError({
                 operation: "GitVcsDriver.commit",
                 cwd,
@@ -5061,6 +5061,8 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
           if (trimmedBody.length > 0) {
             args.push("-m", trimmedBody);
           }
+          if (options?.amend) args.push("--amend");
+          if (options?.signoff) args.push("--signoff");
           if (selection) {
             args.push("--only", ...selection.args);
           }

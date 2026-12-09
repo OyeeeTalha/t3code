@@ -20,6 +20,7 @@ import { vcsEnvironment } from "../../state/vcs";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuTrigger } from "../ui/menu";
+import { GitWipPanel } from "./GitWipPanel";
 import { layoutCommitGraph, type GraphRow } from "./commitGraph";
 import { DiffText } from "./DiffText";
 import { confirmGitAction, reportGitResult } from "./gitActions";
@@ -116,9 +117,12 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
   const rows = layoutCommitGraph(
     showWip ? [{ sha: WIP, parents: [head.sha] }, ...commits] : commits,
   );
-  const selectedSha = commits.some((commit) => commit.sha === picked)
-    ? picked
-    : (commits[0]?.sha ?? null);
+  const wipSelected = showWip && picked === WIP;
+  const selectedSha = wipSelected
+    ? null
+    : commits.some((commit) => commit.sha === picked)
+      ? picked
+      : (commits[0]?.sha ?? null);
   const matches = (commit: GitWorkspaceCommitSummary) =>
     filter === "all" ||
     (filter === "branch" && commit.onBranch) ||
@@ -333,12 +337,20 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
             <div className="min-w-[640px]">
               {log.error ? <p className="p-4 text-mk-red">{log.error}</p> : null}
               {showWip && rows[0] ? (
-                <div className="grid h-10 grid-cols-[56px_minmax(0,1fr)] items-center gap-2.5 border-b border-mk-row pr-4 pl-2">
+                <button
+                  type="button"
+                  aria-pressed={wipSelected}
+                  onClick={() => setPicked(WIP)}
+                  className={cn(
+                    "grid h-10 w-full cursor-pointer grid-cols-[56px_minmax(0,1fr)] items-center gap-2.5 border-b border-mk-row pr-4 pl-2 text-left",
+                    wipSelected && "bg-mk-selected",
+                  )}
+                >
                   <Graph row={rows[0]} hollow />
                   <span className="font-semibold">
                     {gt`Uncommitted changes · ${{ count: changed }} files`}
                   </span>
-                </div>
+                </button>
               ) : null}
               {commits.map((commit, index) => {
                 const row = rows[index + (showWip ? 1 : 0)];
@@ -361,7 +373,7 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
                         <span
                           key={ref}
                           className={cn(
-                            "shrink-0 rounded-mk-5 border px-1.5 py-px font-mk-mono text-mk-10",
+                            "shrink-0 rounded-mk-5 border px-1.5 py-px font-mk-mono text-mk-10h",
                             refTone(ref, branch),
                           )}
                         >
@@ -420,7 +432,9 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
           </div>
         </main>
 
-        {selectedSha ? (
+        {wipSelected ? (
+          <GitWipPanel environmentId={environmentId} cwd={cwd} onChanged={refresh} />
+        ) : selectedSha ? (
           <CommitDetails
             key={selectedSha}
             environmentId={environmentId}
@@ -643,7 +657,7 @@ function CommitDetails({
                 onClick={() =>
                   askInThread(`Explain what commit ${short} (${data.subject}) changes and why.`)
                 }
-                className="h-7.5 cursor-pointer rounded-mk-8 bg-mk-accent/14 px-3 text-mk-accent"
+                className="h-7.5 cursor-pointer rounded-mk-8 bg-mk-accent/14 px-3 text-mk-accent-fg"
               >
                 ✦ {gt`Explain`}
               </button>

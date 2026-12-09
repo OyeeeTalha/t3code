@@ -202,6 +202,11 @@ import {
 import {
   GitWorkspaceActionInput,
   GitWorkspaceChecks,
+  GitWorkspaceChanges,
+  GitWorkspaceFileDiff,
+  GitWorkspaceFileDiffInput,
+  GitWorkspaceCommitMessage,
+  GitWorkspaceSuggestCommitInput,
   GitWorkspaceChecksInput,
   GitWorkspaceCommit,
   GitWorkspaceCommitInput,
@@ -606,6 +611,9 @@ export const WS_METHODS = {
   gitWorkspaceCommit: "gitWorkspace.commit",
   gitWorkspaceChecks: "gitWorkspace.checks",
   gitWorkspaceRun: "gitWorkspace.run",
+  gitWorkspaceChanges: "gitWorkspace.changes",
+  gitWorkspaceFileDiff: "gitWorkspace.fileDiff",
+  gitWorkspaceSuggestCommit: "gitWorkspace.suggestCommit",
   reviewGetDiffFileContents: "review.getDiffFileContents",
 
   terminalOpen: "terminal.open",
@@ -2161,6 +2169,24 @@ const WsGitWorkspaceChecksRpc = Rpc.make(WS_METHODS.gitWorkspaceChecks, {
   error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsGitWorkspaceChangesRpc = Rpc.make(WS_METHODS.gitWorkspaceChanges, {
+  payload: GitWorkspaceInput,
+  success: GitWorkspaceChanges,
+  error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsGitWorkspaceFileDiffRpc = Rpc.make(WS_METHODS.gitWorkspaceFileDiff, {
+  payload: GitWorkspaceFileDiffInput,
+  success: GitWorkspaceFileDiff,
+  error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsGitWorkspaceSuggestCommitRpc = Rpc.make(WS_METHODS.gitWorkspaceSuggestCommit, {
+  payload: GitWorkspaceSuggestCommitInput,
+  success: GitWorkspaceCommitMessage,
+  error: Schema.Union([GitManagerServiceError, EnvironmentAuthorizationError]),
+});
+
 const WsGitWorkspaceRunRpc = Rpc.make(WS_METHODS.gitWorkspaceRun, {
   payload: GitWorkspaceActionInput,
   error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
@@ -2953,6 +2979,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsGitWorkspaceCommitRpc,
   WsGitWorkspaceChecksRpc,
   WsGitWorkspaceRunRpc,
+  WsGitWorkspaceChangesRpc,
+  WsGitWorkspaceFileDiffRpc,
+  WsGitWorkspaceSuggestCommitRpc,
   WsReviewGetDiffFileContentsRpc,
   WsTerminalOpenRpc,
   WsTerminalAttachRpc,

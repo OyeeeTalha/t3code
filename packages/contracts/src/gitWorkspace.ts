@@ -6,6 +6,9 @@ import { NonNegativeInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
 
 const Sha = Schema.String.check(Schema.isPattern(/^[0-9a-f]{7,64}$/));
 const GitWorkspaceCwdFields = { cwd: TrimmedNonEmptyString };
+/** Relative to the repository root. Not trimmed: spaces are part of a file name. */
+const RepositoryPath = Schema.String.check(Schema.isNonEmpty());
+const RepositoryPaths = Schema.Array(RepositoryPath).check(Schema.isNonEmpty());
 
 export const GitWorkspaceInput = Schema.Struct(GitWorkspaceCwdFields);
 export type GitWorkspaceInput = typeof GitWorkspaceInput.Type;
@@ -100,6 +103,21 @@ export const GitWorkspaceAction = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("checkout"), sha: Sha }),
   Schema.Struct({ kind: Schema.Literal("cherryPick"), sha: Sha }),
   Schema.Struct({ kind: Schema.Literal("revert"), sha: Sha }),
+  Schema.Struct({ kind: Schema.Literal("stage"), paths: RepositoryPaths }),
+  Schema.Struct({ kind: Schema.Literal("unstage"), paths: RepositoryPaths }),
+  /** One hunk of a file's diff, applied to the index or taken out of the working tree. */
+  Schema.Struct({
+    kind: Schema.Literal("applyPatch"),
+    patch: Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(1_000_000)),
+    target: Schema.Literals(["stage", "unstage", "discard"]),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("commit"),
+    subject: TrimmedNonEmptyString,
+    body: Schema.String,
+    amend: Schema.Boolean,
+    signoff: Schema.Boolean,
+  }),
 ]);
 export type GitWorkspaceAction = typeof GitWorkspaceAction.Type;
 
@@ -127,3 +145,59 @@ export const GitWorkspaceChecks = Schema.Struct({
   commits: Schema.Array(Schema.Struct({ sha: Sha, checks: Schema.Array(GitWorkspaceCheck) })),
 });
 export type GitWorkspaceChecks = typeof GitWorkspaceChecks.Type;
+
+export const GitWorkspaceChange = Schema.Struct({
+  path: Schema.String,
+  /** Git's status letter. `U` is an unresolved conflict. */
+  status: Schema.Literals(["M", "A", "D", "T", "U"]),
+  untracked: Schema.Boolean,
+  /** Null for a binary file or one that was not counted. */
+  additions: Schema.NullOr(NonNegativeInt),
+  deletions: Schema.NullOr(NonNegativeInt),
+});
+export type GitWorkspaceChange = typeof GitWorkspaceChange.Type;
+
+export const GitWorkspaceChanges = Schema.Struct({
+  repository: Schema.String,
+  branch: Schema.NullOr(Schema.String),
+  staged: Schema.Array(GitWorkspaceChange),
+  unstaged: Schema.Array(GitWorkspaceChange),
+  lastCommit: Schema.NullOr(
+    Schema.Struct({
+      sha: Schema.String,
+      subject: Schema.String,
+      body: Schema.String,
+      authoredAt: Schema.String,
+    }),
+  ),
+});
+export type GitWorkspaceChanges = typeof GitWorkspaceChanges.Type;
+
+export const GitWorkspaceFileDiffInput = Schema.Struct({
+  ...GitWorkspaceCwdFields,
+  path: RepositoryPath,
+  source: Schema.Literals(["staged", "unstaged", "untracked"]),
+});
+export type GitWorkspaceFileDiffInput = typeof GitWorkspaceFileDiffInput.Type;
+
+export const GitWorkspaceFileDiff = Schema.Struct({
+  patch: Schema.String,
+  /** The patch was cut off, so none of its hunks may be applied. */
+  truncated: Schema.Boolean,
+});
+export type GitWorkspaceFileDiff = typeof GitWorkspaceFileDiff.Type;
+
+export const GitWorkspaceCommitStyle = Schema.Literals(["conventional", "plain", "detailed"]);
+export type GitWorkspaceCommitStyle = typeof GitWorkspaceCommitStyle.Type;
+
+export const GitWorkspaceSuggestCommitInput = Schema.Struct({
+  ...GitWorkspaceCwdFields,
+  style: GitWorkspaceCommitStyle,
+});
+export type GitWorkspaceSuggestCommitInput = typeof GitWorkspaceSuggestCommitInput.Type;
+
+export const GitWorkspaceCommitMessage = Schema.Struct({
+  subject: Schema.String,
+  body: Schema.String,
+});
+export type GitWorkspaceCommitMessage = typeof GitWorkspaceCommitMessage.Type;

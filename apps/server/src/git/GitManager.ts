@@ -29,6 +29,8 @@ import {
   GitPullRequestRefInput,
   GitResolvePullRequestResult,
   GitRunStackedActionInput,
+  GitWorkspaceCommitMessage,
+  GitWorkspaceSuggestCommitInput,
   GitRunStackedActionResult,
   GitStackedAction,
   VcsStatusInput,
@@ -267,6 +269,10 @@ export class GitManager extends Context.Service<
       input: GitRunStackedActionInput,
       options?: GitRunStackedActionOptions,
     ) => Effect.Effect<GitRunStackedActionResult, GitManagerServiceError>;
+    /** Words a commit message for what is staged, without staging or committing anything. */
+    readonly suggestStagedCommitMessage: (
+      input: GitWorkspaceSuggestCommitInput,
+    ) => Effect.Effect<GitWorkspaceCommitMessage, GitManagerServiceError>;
     /** Pushes the checkout's branch when needed, then opens its PR or returns the one already open. */
     readonly createPullRequest: (input: {
       readonly cwd: string;
@@ -306,6 +312,8 @@ export class GitManager extends Context.Service<
 >()("t3/git/GitManager") {}
 
 const COMMIT_TIMEOUT_MS = 10 * 60_000;
+const DETAILED_COMMIT_INSTRUCTIONS =
+  "Write a detailed body: one line saying why, then a bullet for each changed file or area, then how it was tested if the diff shows it.";
 const MAX_PROGRESS_TEXT_LENGTH = 500;
 const SHORT_SHA_LENGTH = 7;
 const TOAST_DESCRIPTION_MAX = 72;
@@ -2812,6 +2820,83 @@ export const make = Effect.gen(function* () {
       );
   });
 
+  const textGenerationSettingsFor = Effect.fnUntraced(function* (
+    operation: string,
+    input: Parameters<typeof projectSettingsFor>[0],
+  ) {
+    return yield* projectSettingsFor(input).pipe(
+      Effect.flatMap(({ settings, projectId }) =>
+        settings.sourceControlWriterModelSelection === null
+          ? Effect.succeed({
+              modelSelection: settings.textGenerationModelSelection,
+              projectId,
+              style: settings.sourceControlWritingStyle,
+            })
+          : providerRegistry.getProviders.pipe(
+              Effect.map((providers) => ({
+                modelSelection: ServerSettings.resolveSourceControlWriterModelSelection(
+                  settings,
+                  providers,
+                  projectId,
+                ),
+                projectId,
+                style: settings.sourceControlWritingStyle,
+              })),
+            ),
+      ),
+      Effect.mapError(
+        (cause) =>
+          new GitManagerError({
+            operation,
+            cwd: input.cwd,
+            detail: "Failed to get server settings.",
+            cause,
+          }),
+      ),
+    );
+  });
+
+  const suggestStagedCommitMessage: GitManager["Service"]["suggestStagedCommitMessage"] = Effect.fn(
+    "GitManager.suggestStagedCommitMessage",
+  )(function* ({ cwd, style }) {
+    const read = (args: ReadonlyArray<string>, maxOutputBytes: number) =>
+      gitCore
+        .execute({
+          operation: "GitManager.suggestStagedCommitMessage",
+          cwd,
+          args: ["-c", "diff.relative=false", "diff", "--cached", ...args],
+          maxOutputBytes,
+          appendTruncationMarker: true,
+        })
+        .pipe(Effect.map((result) => result.stdout.trim()));
+    const stagedSummary = yield* read(["--name-status"], 64_000);
+    if (!stagedSummary) {
+      return yield* new GitManagerError({
+        operation: "suggestStagedCommitMessage",
+        cwd,
+        detail: "Stage a file first.",
+      });
+    }
+    const stagedPatch = yield* read(["--no-color", "--no-ext-diff", "--no-textconv"], 200_000);
+    const settings = yield* textGenerationSettingsFor("suggestStagedCommitMessage", { cwd });
+    const policy = {
+      conventional: conventionalCommitsTextGenerationPolicy,
+      plain: undefined,
+      detailed: customTextGenerationPolicy({ commitInstructions: DETAILED_COMMIT_INSTRUCTIONS }),
+    }[style];
+    const generated = yield* textGeneration.generateCommitMessage({
+      cwd,
+      branch: yield* gitCore.readCurrentBranch(cwd),
+      stagedSummary: limitContext(stagedSummary, 8_000),
+      stagedPatch: limitContext(stagedPatch, 50_000),
+      ...(policy ? { policy } : {}),
+      modelSelection: settings.modelSelection,
+      projectId: settings.projectId,
+    });
+    const { subject, body } = sanitizeCommitMessage(generated, style === "conventional");
+    return { subject, body };
+  });
+
   const resolveCommitAndBranchSuggestion = Effect.fn("resolveCommitAndBranchSuggestion")(
     function* (input: {
       cwd: string;
@@ -4755,36 +4840,7 @@ export const make = Effect.gen(function* () {
         let commitMessageForStep = input.commitMessage;
         let preResolvedCommitSuggestion: CommitAndBranchSuggestion | undefined = undefined;
 
-        const textGenerationSettings = yield* projectSettingsFor(input).pipe(
-          Effect.flatMap(({ settings, projectId }) =>
-            settings.sourceControlWriterModelSelection === null
-              ? Effect.succeed({
-                  modelSelection: settings.textGenerationModelSelection,
-                  projectId,
-                  style: settings.sourceControlWritingStyle,
-                })
-              : providerRegistry.getProviders.pipe(
-                  Effect.map((providers) => ({
-                    modelSelection: ServerSettings.resolveSourceControlWriterModelSelection(
-                      settings,
-                      providers,
-                      projectId,
-                    ),
-                    projectId,
-                    style: settings.sourceControlWritingStyle,
-                  })),
-                ),
-          ),
-          Effect.mapError(
-            (cause) =>
-              new GitManagerError({
-                operation: "runStackedAction",
-                cwd: input.cwd,
-                detail: "Failed to get server settings.",
-                cause,
-              }),
-          ),
-        );
+        const textGenerationSettings = yield* textGenerationSettingsFor("runStackedAction", input);
 
         if (input.featureBranch) {
           yield* Ref.set(currentPhase, Option.some("branch"));
@@ -4950,6 +5006,7 @@ export const make = Effect.gen(function* () {
     preparePullRequestThread,
     runStackedAction,
     createPullRequest,
+    suggestStagedCommitMessage,
     subscribePullRequestStateChanges: PubSub.subscribe(pullRequestStateChanges).pipe(
       Effect.map((subscription) => Stream.fromSubscription(subscription)),
     ),

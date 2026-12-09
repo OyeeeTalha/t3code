@@ -198,6 +198,9 @@ export interface GitCommitOptions {
   readonly progress?: GitCommitProgress;
   /** Fails, committing and staging nothing, when the checkout is on another branch. */
   readonly expectedBranch?: string;
+  /** Replaces the last commit, which may leave the message as the only change. */
+  readonly amend?: boolean;
+  readonly signoff?: boolean;
   readonly stage?: {
     readonly filePaths?: readonly string[];
     /** The caller has not run `prepareCommitContext`, so an empty result must keep the index. */
