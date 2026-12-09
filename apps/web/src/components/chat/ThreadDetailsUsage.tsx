@@ -34,6 +34,7 @@ import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { type ContextCompaction, ThreadDetailsContextGauge } from "./ThreadDetailsContextGauge";
+import type { ClaudeSessionRef } from "./ThreadDetailsSessionUsage";
 import {
   nextPoolReset,
   poolSources,
@@ -54,6 +55,7 @@ export interface ThreadDetailsUsageInput {
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
   readonly promptCache: OrchestrationV2ProviderTurnTokenUsage | null;
+  readonly claudeSession: ClaudeSessionRef | null;
 }
 
 export type UsageTone = "error" | "warning" | null;
@@ -71,7 +73,7 @@ export function ThreadDetailsUsage({
   model,
   providers,
   sources,
-}: Omit<ThreadDetailsUsageInput, "contextWindow" | "promptCache"> & {
+}: Omit<ThreadDetailsUsageInput, "contextWindow" | "promptCache" | "claudeSession"> & {
   readonly environmentId: EnvironmentId;
 }) {
   const gt = useGT();

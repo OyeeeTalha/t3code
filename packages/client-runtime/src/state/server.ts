@@ -1987,6 +1987,10 @@ export function createServerEnvironmentAtoms<R, E>(
     usageModelFilterAtom,
     providersValueAtom,
     /** A thread's MCP servers and skills; `enabled` reads its overrides as of the last fetch. */
+    sessionUsage: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:session-usage",
+      tag: WS_METHODS.serverGetSessionUsage,
+    }),
     toolsList: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:tools-list",
       tag: WS_METHODS.toolsList,

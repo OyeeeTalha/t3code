@@ -3736,6 +3736,7 @@ export const layerWsRpc = (
               Effect.flatMap(withThreadTitles),
               Effect.provideService(SqlClient.SqlClient, sql),
             ),
+        [WS_METHODS.serverGetSessionUsage]: (input) => usage.readSession(input),
         [WS_METHODS.serverRefreshUsageRates]: (_input) => usage.refreshRates,
         [WS_METHODS.serverRetryResourceTelemetry]: (_input) => resourceTelemetry.retry,
         [WS_METHODS.serverCheckOtlpEndpoint]: (input) => otlpEndpointCheck.check(input),

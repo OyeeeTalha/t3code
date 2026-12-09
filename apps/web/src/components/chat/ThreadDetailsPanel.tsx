@@ -33,6 +33,7 @@ import {
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 import { ThreadDetailsPromptCache } from "./ThreadDetailsPromptCache";
 import type { ContextCompaction } from "./ThreadDetailsContextGauge";
+import { ThreadDetailsSessionUsage } from "./ThreadDetailsSessionUsage";
 import type { TaskListPlan } from "../../session-logic";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import {
@@ -357,6 +358,13 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               <ThreadDetailsPromptCache
                 environmentId={props.environmentId}
                 usage={props.usage.promptCache}
+              />
+            ) : null,
+          sessionUsage:
+            visible.sessionUsage && props.usage.claudeSession ? (
+              <ThreadDetailsSessionUsage
+                environmentId={props.environmentId}
+                session={props.usage.claudeSession}
               />
             ) : null,
         };

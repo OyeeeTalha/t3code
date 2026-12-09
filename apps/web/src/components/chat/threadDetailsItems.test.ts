@@ -64,6 +64,7 @@ describe("thread details items", () => {
       "machineLoad",
       "artifacts",
       "promptCache",
+      "sessionUsage",
       "environment",
       "openIn",
       "scripts",
