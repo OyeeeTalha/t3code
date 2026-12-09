@@ -114,6 +114,7 @@ import * as ServerEnvironment from "../src/environment/ServerEnvironment.ts";
 import * as EnvironmentTheme from "../src/environmentTheme.ts";
 import { eventStreamResponse } from "../src/eventStreamResponse.ts";
 import * as FeedbackStore from "../src/feedback/FeedbackStore.ts";
+import * as GitVcsDriver from "../src/vcs/GitVcsDriver.ts";
 import * as GitWorkflowService from "../src/git/GitWorkflowService.ts";
 import * as GuestShareService from "../src/guest/GuestShareService.ts";
 import * as ServerHttp from "../src/http.ts";
@@ -1373,6 +1374,8 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
         Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
         Layer.mock(RelayClient.RelayClient)({}),
         Layer.mock(RepositoryIdentityResolver.RepositoryIdentityResolver)({}),
+        Layer.mock(GitVcsDriver.GitVcsDriver)({}),
+        Layer.mock(VcsProcess.VcsProcess)({}),
         Layer.mock(ReviewService.ReviewService)({
           getDiffPreview: () => Effect.succeed(reviewDiffFixture),
         }),

@@ -62,6 +62,7 @@ const clientSettings: ClientSettings = {
   boringSidebarMultilineRows: false,
   threadDetailsUsageEnabled: false,
   usageDashboard: true,
+  gitHistory: true,
   threadDetailsItems: {},
   threadDetailsOrder: [],
   sidebarRowLayout: {},

@@ -12,6 +12,11 @@ type BooleanSetting = {
 /** Screens this fork adds on top of T3 Code, each with an off switch. */
 const FEATURES: ReadonlyArray<{ key: BooleanSetting; title: string; description: string }> = [
   {
+    key: "gitHistory",
+    title: msg("Git history"),
+    description: msg("Commit graph with checks, agent commits and file diffs."),
+  },
+  {
     key: "usageDashboard",
     title: msg("New usage page"),
     description: msg("Summary cards, daily tokens, cache efficiency and top threads."),

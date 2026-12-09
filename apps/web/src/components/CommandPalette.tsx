@@ -63,6 +63,7 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
+  GitBranchIcon,
   ArrowLeftIcon,
   BugIcon,
   ChartNoAxesColumnIcon,
@@ -199,6 +200,7 @@ import {
   isWindowsPlatform,
   newProjectId,
 } from "../lib/utils";
+import { enabledGitScreens } from "./git/gitScreens";
 import { buildThreadRouteParams } from "../threadRoutes";
 import {
   applyWslEnvironmentConfiguration,
@@ -905,6 +907,9 @@ function OpenCommandPaletteDialog(props: {
     currentProjectId,
   );
   const currentProjectCwd = currentProject?.workspaceRoot ?? null;
+  const gitWorkspaceEnabled = useClientSettings(
+    (settings) => enabledGitScreens(settings).length > 0,
+  );
   const currentThreadActionItems = useCommandPaletteThreadActions({
     threadRef: activeThread ? scopeThreadRef(activeThread.environmentId, activeThread.id) : null,
     projectCwd: currentProjectCwd,
@@ -1938,6 +1943,20 @@ function OpenCommandPaletteDialog(props: {
       icon: <WorkflowIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
         await navigate({ to: "/workflows" });
+      },
+    });
+  }
+
+  const gitCwd = activeThread?.worktreePath ?? currentProjectCwd;
+  if (gitWorkspaceEnabled && currentProjectEnvironmentId && gitCwd) {
+    actionItems.push({
+      kind: "action",
+      value: "action:git-workspace",
+      searchTerms: ["git", "history", "commits", "changes", "conflicts", "pull request", "branch"],
+      title: gt`Open Git workspace`,
+      icon: <GitBranchIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        await navigate({ to: "/git", search: { env: currentProjectEnvironmentId, cwd: gitCwd } });
       },
     });
   }

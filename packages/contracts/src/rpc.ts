@@ -199,6 +199,17 @@ import {
   ReviewDiffPreviewInput,
   ReviewDiffPreviewResult,
 } from "./review.ts";
+import {
+  GitWorkspaceActionInput,
+  GitWorkspaceChecks,
+  GitWorkspaceChecksInput,
+  GitWorkspaceCommit,
+  GitWorkspaceCommitInput,
+  GitWorkspaceInput,
+  GitWorkspaceLog,
+  GitWorkspaceLogInput,
+  GitWorkspaceOverview,
+} from "./gitWorkspace.ts";
 import { KeybindingsConfigError } from "./keybindings.ts";
 import { OrchestrationSearchThreadsError } from "./threadSearch.ts";
 import {
@@ -590,6 +601,11 @@ export const WS_METHODS = {
 
   reviewGetBranchCommits: "review.getBranchCommits",
   reviewGetDiffPreview: "review.getDiffPreview",
+  gitWorkspaceOverview: "gitWorkspace.overview",
+  gitWorkspaceLog: "gitWorkspace.log",
+  gitWorkspaceCommit: "gitWorkspace.commit",
+  gitWorkspaceChecks: "gitWorkspace.checks",
+  gitWorkspaceRun: "gitWorkspace.run",
   reviewGetDiffFileContents: "review.getDiffFileContents",
 
   terminalOpen: "terminal.open",
@@ -2121,6 +2137,35 @@ const WsReviewGetDiffFileContentsRpc = Rpc.make(WS_METHODS.reviewGetDiffFileCont
   error: Schema.Union([ReviewDiffPreviewError, EnvironmentAuthorizationError]),
 });
 
+const WsGitWorkspaceOverviewRpc = Rpc.make(WS_METHODS.gitWorkspaceOverview, {
+  payload: GitWorkspaceInput,
+  success: GitWorkspaceOverview,
+  error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsGitWorkspaceLogRpc = Rpc.make(WS_METHODS.gitWorkspaceLog, {
+  payload: GitWorkspaceLogInput,
+  success: GitWorkspaceLog,
+  error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsGitWorkspaceCommitRpc = Rpc.make(WS_METHODS.gitWorkspaceCommit, {
+  payload: GitWorkspaceCommitInput,
+  success: GitWorkspaceCommit,
+  error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsGitWorkspaceChecksRpc = Rpc.make(WS_METHODS.gitWorkspaceChecks, {
+  payload: GitWorkspaceChecksInput,
+  success: GitWorkspaceChecks,
+  error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsGitWorkspaceRunRpc = Rpc.make(WS_METHODS.gitWorkspaceRun, {
+  payload: GitWorkspaceActionInput,
+  error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsTerminalOpenRpc = Rpc.make(WS_METHODS.terminalOpen, {
   payload: TerminalOpenInput,
   success: TerminalSessionSnapshot,
@@ -2903,6 +2948,11 @@ export const WsRpcGroup = RpcGroup.make(
   WsVcsInitRpc,
   WsReviewGetBranchCommitsRpc,
   WsReviewGetDiffPreviewRpc,
+  WsGitWorkspaceOverviewRpc,
+  WsGitWorkspaceLogRpc,
+  WsGitWorkspaceCommitRpc,
+  WsGitWorkspaceChecksRpc,
+  WsGitWorkspaceRunRpc,
   WsReviewGetDiffFileContentsRpc,
   WsTerminalOpenRpc,
   WsTerminalAttachRpc,

@@ -1,0 +1,36 @@
+import { WS_METHODS } from "@t3tools/contracts";
+import { Atom } from "effect/reactivity";
+
+import type { EnvironmentRegistry } from "../connection/registry.ts";
+import { createEnvironmentRpcCommand, createEnvironmentRpcQueryAtomFamily } from "./runtime.ts";
+
+export function createGitWorkspaceEnvironmentAtoms<R, E>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
+) {
+  return {
+    overview: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-workspace:overview",
+      tag: WS_METHODS.gitWorkspaceOverview,
+      staleTimeMs: 2_000,
+    }),
+    log: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-workspace:log",
+      tag: WS_METHODS.gitWorkspaceLog,
+      staleTimeMs: 2_000,
+    }),
+    commit: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-workspace:commit",
+      tag: WS_METHODS.gitWorkspaceCommit,
+      staleTimeMs: 60_000,
+    }),
+    checks: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-workspace:checks",
+      tag: WS_METHODS.gitWorkspaceChecks,
+      staleTimeMs: 30_000,
+    }),
+    run: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:git-workspace:run",
+      tag: WS_METHODS.gitWorkspaceRun,
+    }),
+  };
+}

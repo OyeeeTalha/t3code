@@ -404,6 +404,10 @@
       "types": "./src/state/relayDiscovery.ts",
       "default": "./src/state/relayDiscovery.ts"
     },
+    "./state/git-workspace": {
+      "types": "./src/state/gitWorkspace.ts",
+      "default": "./src/state/gitWorkspace.ts"
+    },
     "./state/review": {
       "types": "./src/state/review.ts",
       "default": "./src/state/review.ts"

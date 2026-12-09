@@ -270,6 +270,7 @@ import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
+import * as GitWorkspace from "./git/GitWorkspace.ts";
 import { assertCheckoutIdle } from "./git/sharedCheckoutGuard.ts";
 import { refreshPushedPullRequests } from "./git/refreshPushedPullRequests.ts";
 import { linkCreatedPullRequest } from "./git/linkCreatedPullRequest.ts";
@@ -320,6 +321,7 @@ import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
 import * as SourceControlBuiltInDrivers from "./sourceControl/builtInDrivers.ts";
 import * as SourceControlProviderRegistry from "./sourceControl/SourceControlProviderRegistry.ts";
 import * as GitVcsDriver from "./vcs/GitVcsDriver.ts";
+import * as VcsProcess from "./vcs/VcsProcess.ts";
 import * as VcsDriverRegistry from "./vcs/VcsDriverRegistry.ts";
 import * as VcsProjectConfig from "./vcs/VcsProjectConfig.ts";
 import * as PairingGrantStore from "./auth/PairingGrantStore.ts";
@@ -2120,6 +2122,15 @@ export const layerWsRpc = (
       const directEndpoints = yield* DirectEndpoints.DirectEndpoints;
       const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
       const review = yield* ReviewService.ReviewService;
+      const gitDriver = yield* GitVcsDriver.GitVcsDriver;
+      const gitFileSystem = yield* FileSystem.FileSystem;
+      const gitProcess = yield* VcsProcess.VcsProcess;
+      const inGitWorkspace = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+        effect.pipe(
+          Effect.provideService(GitVcsDriver.GitVcsDriver, gitDriver),
+          Effect.provideService(FileSystem.FileSystem, gitFileSystem),
+          Effect.provideService(VcsProcess.VcsProcess, gitProcess),
+        );
       const vcsProvisioning = yield* VcsProvisioningService.VcsProvisioningService;
       const vcsStatusBroadcaster = yield* VcsStatusBroadcaster.VcsStatusBroadcaster;
       const terminalManager = yield* TerminalManager.TerminalManager;
@@ -4317,6 +4328,19 @@ export const layerWsRpc = (
           vcsProvisioning.initRepository(input).pipe(Effect.tap(() => refreshGitStatus(input.cwd))),
         [WS_METHODS.reviewGetBranchCommits]: (input) => review.getBranchCommits(input),
         [WS_METHODS.reviewGetDiffPreview]: (input) => review.getDiffPreview(input),
+        [WS_METHODS.gitWorkspaceOverview]: (input) => inGitWorkspace(GitWorkspace.overview(input)),
+        [WS_METHODS.gitWorkspaceLog]: (input) => inGitWorkspace(GitWorkspace.log(input)),
+        [WS_METHODS.gitWorkspaceCommit]: (input) => inGitWorkspace(GitWorkspace.commit(input)),
+        [WS_METHODS.gitWorkspaceChecks]: (input) => inGitWorkspace(GitWorkspace.checks(input)),
+        [WS_METHODS.gitWorkspaceRun]: (input) =>
+          // Everything but a fetch moves HEAD or the working tree under any running agent.
+          (input.action.kind === "fetch"
+            ? Effect.void
+            : assertCheckoutIdle("GitWorkspace.run", input.cwd)
+          ).pipe(
+            Effect.andThen(inGitWorkspace(GitWorkspace.runAction(input))),
+            Effect.ensuring(refreshGitStatus(input.cwd).pipe(Effect.ignore({ log: true }))),
+          ),
         [WS_METHODS.reviewGetDiffFileContents]: (input) => review.getDiffFileContents(input),
         [WS_METHODS.terminalOpen]: (input) =>
           prepareTerminalLaunch(input).pipe(

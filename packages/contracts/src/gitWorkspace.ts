@@ -1,0 +1,129 @@
+import * as Schema from "effect/Schema";
+
+import { NonNegativeInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+
+/** The fork's Git workspace screens. Every call names the checkout it reads or changes. */
+
+const Sha = Schema.String.check(Schema.isPattern(/^[0-9a-f]{7,64}$/));
+const GitWorkspaceCwdFields = { cwd: TrimmedNonEmptyString };
+
+export const GitWorkspaceInput = Schema.Struct(GitWorkspaceCwdFields);
+export type GitWorkspaceInput = typeof GitWorkspaceInput.Type;
+
+export const GitWorkspaceBranch = Schema.Struct({
+  name: Schema.String,
+  current: Schema.Boolean,
+  ahead: NonNegativeInt,
+  behind: NonNegativeInt,
+  author: Schema.String,
+  subject: Schema.String,
+});
+export type GitWorkspaceBranch = typeof GitWorkspaceBranch.Type;
+
+export const GitWorkspaceOverview = Schema.Struct({
+  repository: Schema.String,
+  /** Null on a detached HEAD. */
+  branch: Schema.NullOr(Schema.String),
+  ahead: NonNegativeInt,
+  behind: NonNegativeInt,
+  fetchedAt: Schema.NullOr(Schema.String),
+  changedFiles: NonNegativeInt,
+  branches: Schema.Array(GitWorkspaceBranch),
+  worktrees: Schema.Array(
+    Schema.Struct({ path: Schema.String, branch: Schema.NullOr(Schema.String) }),
+  ),
+  stashes: Schema.Array(Schema.Struct({ subject: Schema.String, at: Schema.String })),
+  tags: Schema.Array(Schema.String),
+});
+export type GitWorkspaceOverview = typeof GitWorkspaceOverview.Type;
+
+export const GitWorkspaceLogInput = Schema.Struct({
+  ...GitWorkspaceCwdFields,
+  limit: NonNegativeInt.check(Schema.isBetween({ minimum: 1, maximum: 500 })),
+  search: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(200))),
+});
+export type GitWorkspaceLogInput = typeof GitWorkspaceLogInput.Type;
+
+export const GitWorkspaceCommitSummary = Schema.Struct({
+  sha: Sha,
+  parents: Schema.Array(Sha),
+  /** Decorations as `git log` writes them, such as `HEAD`, `main` or `tag: v1`. */
+  refs: Schema.Array(Schema.String),
+  author: Schema.String,
+  authoredAt: Schema.String,
+  subject: Schema.String,
+  /** The coding agent named in a co-author trailer. */
+  agent: Schema.NullOr(Schema.String),
+  mine: Schema.Boolean,
+  onBranch: Schema.Boolean,
+});
+export type GitWorkspaceCommitSummary = typeof GitWorkspaceCommitSummary.Type;
+
+export const GitWorkspaceLog = Schema.Struct({
+  commits: Schema.Array(GitWorkspaceCommitSummary),
+  hasMore: Schema.Boolean,
+});
+export type GitWorkspaceLog = typeof GitWorkspaceLog.Type;
+
+export const GitWorkspaceCommitInput = Schema.Struct({
+  ...GitWorkspaceCwdFields,
+  sha: Sha,
+  /** The file whose patch to return; the first changed file when omitted. */
+  path: Schema.optionalKey(Schema.String),
+});
+export type GitWorkspaceCommitInput = typeof GitWorkspaceCommitInput.Type;
+
+export const GitWorkspaceFileStat = Schema.Struct({
+  path: Schema.String,
+  additions: NonNegativeInt,
+  deletions: NonNegativeInt,
+});
+export type GitWorkspaceFileStat = typeof GitWorkspaceFileStat.Type;
+
+export const GitWorkspaceCommit = Schema.Struct({
+  sha: Sha,
+  author: Schema.String,
+  authoredAt: Schema.String,
+  subject: Schema.String,
+  body: Schema.String,
+  agent: Schema.NullOr(Schema.String),
+  /** Local branches that contain the commit, for finding the thread that wrote it. */
+  branches: Schema.Array(Schema.String),
+  files: Schema.Array(GitWorkspaceFileStat),
+  path: Schema.NullOr(Schema.String),
+  patch: Schema.String,
+});
+export type GitWorkspaceCommit = typeof GitWorkspaceCommit.Type;
+
+export const GitWorkspaceAction = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("fetch") }),
+  Schema.Struct({ kind: Schema.Literal("checkout"), sha: Sha }),
+  Schema.Struct({ kind: Schema.Literal("cherryPick"), sha: Sha }),
+  Schema.Struct({ kind: Schema.Literal("revert"), sha: Sha }),
+]);
+export type GitWorkspaceAction = typeof GitWorkspaceAction.Type;
+
+export const GitWorkspaceActionInput = Schema.Struct({
+  ...GitWorkspaceCwdFields,
+  action: GitWorkspaceAction,
+});
+export type GitWorkspaceActionInput = typeof GitWorkspaceActionInput.Type;
+
+export const GitWorkspaceChecksInput = Schema.Struct({
+  ...GitWorkspaceCwdFields,
+  shas: Schema.Array(Sha).check(Schema.isMaxLength(100)),
+});
+export type GitWorkspaceChecksInput = typeof GitWorkspaceChecksInput.Type;
+
+export const GitWorkspaceCheck = Schema.Struct({
+  name: Schema.String,
+  state: Schema.Literals(["success", "failure", "pending"]),
+  seconds: Schema.NullOr(NonNegativeInt),
+});
+export type GitWorkspaceCheck = typeof GitWorkspaceCheck.Type;
+
+/** Commits without CI, and every commit of a repository GitHub does not host, are left out. */
+export const GitWorkspaceChecks = Schema.Struct({
+  commits: Schema.Array(Schema.Struct({ sha: Sha, checks: Schema.Array(GitWorkspaceCheck) })),
+});
+export type GitWorkspaceChecks = typeof GitWorkspaceChecks.Type;

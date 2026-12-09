@@ -4,6 +4,9 @@
   --mk-card: #fafafa;
   --mk-panel: #fafafa;
   --mk-row: #f1f1f3;
+  --mk-selected: #ededf2;
+  --mk-add: #166534;
+  --mk-del: #991b1b;
   --mk-chip: #f1f1f3;
   --mk-chip-2: #ececef;
   --mk-raised: #ffffff;
@@ -32,6 +35,9 @@
   --mk-card: #17171a;
   --mk-panel: #161619;
   --mk-row: #1f1f23;
+  --mk-selected: #1d1d22;
+  --mk-add: #bbf7d0;
+  --mk-del: #fecaca;
   --mk-chip: #1b1b1e;
   --mk-chip-2: #222226;
   --mk-raised: #2a2a2f;
@@ -60,6 +66,9 @@
   --color-mk-card: var(--mk-card);
   --color-mk-panel: var(--mk-panel);
   --color-mk-row: var(--mk-row);
+  --color-mk-selected: var(--mk-selected);
+  --color-mk-add: var(--mk-add);
+  --color-mk-del: var(--mk-del);
   --color-mk-chip: var(--mk-chip);
   --color-mk-chip-2: var(--mk-chip-2);
   --color-mk-raised: var(--mk-raised);
@@ -93,6 +102,7 @@
   --text-mk-13: 13px;
   --text-mk-14: 14px;
   --text-mk-15: 15px;
+  --text-mk-16: 16px;
   --text-mk-17: 17px;
   --text-mk-18: 18px;
   --text-mk-20: 20px;
