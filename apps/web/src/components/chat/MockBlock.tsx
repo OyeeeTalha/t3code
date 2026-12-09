@@ -11,6 +11,7 @@ export function MockBlock({
   return (
     <section
       aria-label={title}
+      data-thread-details-scrolls
       className="border-mk-rule font-mk text-mk-12 leading-[normal] text-mk-fg [section:not(:has(>div:last-child:empty))~&]:border-t"
     >
       {/* The block header control, when on, replaces this title. */}

@@ -346,7 +346,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             visible.context && props.usage.contextWindow ? (
               <ThreadDetailsContext
                 usage={props.usage.contextWindow}
-                compact={density !== "full"}
+                compact={false}
                 compaction={props.compaction}
               />
             ) : null,

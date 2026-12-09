@@ -47,7 +47,13 @@ export function ThreadDetailsArtifacts({
 }: ThreadDetailsArtifactsInput) {
   const gt = useGT();
   const artifacts = listThreadArtifacts(turnItems);
-  if (artifacts.length === 0) return null;
+  if (artifacts.length === 0) {
+    return (
+      <MockBlock title={gt`Artifacts`}>
+        <span className="text-mk-muted">{gt`No artifacts in this thread yet`}</span>
+      </MockBlock>
+    );
+  }
   return (
     <MockBlock title={gt`Artifacts · ${{ count: artifacts.length }}`}>
       {artifacts.map((artifact, index) => {

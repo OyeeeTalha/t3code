@@ -73,7 +73,7 @@ export function ThreadDetailsAgents({
     <div
       className={cn(
         "grid items-start gap-2.5 p-3.5 font-mk text-mk-12 text-mk-fg",
-        horizontal && "grid-cols-4",
+        horizontal ? "grid-cols-4" : "grid-cols-[minmax(0,1fr)]",
       )}
     >
       {agents.length === 0 ? (
