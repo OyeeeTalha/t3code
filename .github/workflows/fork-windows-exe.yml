@@ -36,14 +36,18 @@ jobs:
         run: vp install
 
       - name: Build installer
+        env:
+          T3CODE_DESKTOP_KEEP_STAGE: "true"
         run: vp run dist:desktop:win:x64
 
       - name: List packaged files
         if: failure()
         shell: bash
         run: |
-          find release -type f -not -path '*/node_modules/*' | head -300
-          find release -type f | wc -l
+          d=$(find "$RUNNER_TEMP" -type d -name win-unpacked | head -1)
+          echo "dir: $d"
+          find "$d" -type f | wc -l
+          find "$d" -type f | sed "s|^$d/||" | head -200
 
       - name: Publish release
         shell: bash
