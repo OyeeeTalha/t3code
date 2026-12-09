@@ -1,4 +1,5 @@
 import type {
+  EnvironmentId,
   PullRequestDetail,
   PullRequestListEntry,
   PullRequestMergeMethod,
@@ -17,11 +18,18 @@ import { pullRequestEnvironment, usePullRequestList } from "../../state/pullRequ
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
+import {
+  type PendingReviewComment,
+  pullRequestReviewKey,
+  usePendingReviewComments,
+  usePullRequestReviewStore,
+} from "../pullRequest/pullRequestReviewStore";
+import { toastManager } from "../ui/toast";
 import { useReviewGuideWriter } from "../pullRequest/guide/useReviewGuideWriter";
-import { DiffText } from "./DiffText";
 import { splitPatch } from "./diffHunks";
 import { confirmGitAction, reportGitResult } from "./gitActions";
 import { FileTree } from "./FileTree";
+import { ReviewDiff } from "./ReviewDiff";
 import { GitHeader, type GitScreenProps } from "./GitHeader";
 import { useGitContext } from "./useGitContext";
 
@@ -857,6 +865,11 @@ function Files({
   const setViewed = useAtomCommand(pullRequestEnvironment.setFilesViewed, { reportFailure: false });
   const reply = useAtomCommand(pullRequestEnvironment.replyToThread, { reportFailure: false });
   const canReply = useAtomValue(pullRequestEnvironment.replyToThread.permissionAtom(environmentId));
+  const canReview = useAtomValue(pullRequestEnvironment.submitReview.permissionAtom(environmentId));
+  const drafts = usePendingReviewComments(reference);
+  const addDraft = usePullRequestReviewStore((store) => store.addComment);
+  const removeDraft = usePullRequestReviewStore((store) => store.removeComment);
+  const reviewKey = pullRequestReviewKey(reference);
   const [picked, setPicked] = useState<string | null>(null);
   // Presses shown before the host confirms them.
   const [pressed, setPressed] = useState<ReadonlyMap<string, boolean>>(new Map());
@@ -947,7 +960,13 @@ function Files({
           <div className="truncate border-b border-mk-line bg-mk-card px-3 py-2 font-mk-mono text-mk-11 text-mk-muted">
             {selected.path}
           </div>
-          <DiffText patch={selected.patch} />
+          <ReviewDiff
+            path={selected.path}
+            patch={selected.patch}
+            drafts={drafts}
+            onAdd={canReview ? (comment) => addDraft(reviewKey, comment) : null}
+            onRemove={(id) => removeDraft(reviewKey, id)}
+          />
           {reviewThreads
             .filter((thread) => thread.path === selected.path && !thread.isResolved)
             .map((thread) => (
@@ -978,6 +997,104 @@ function Files({
             ))}
         </div>
       ) : null}
+      {canReview && drafts.length > 0 ? (
+        <ReviewBar
+          environmentId={environmentId}
+          reference={reference}
+          headSha={detail.headSha}
+          drafts={drafts}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function ReviewBar({
+  environmentId,
+  reference,
+  headSha,
+  drafts,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly reference: PullRequestRef;
+  readonly headSha: string | undefined;
+  readonly drafts: ReadonlyArray<PendingReviewComment>;
+}) {
+  const gt = useGT();
+  const submitReview = useAtomCommand(pullRequestEnvironment.submitReview, {
+    reportFailure: false,
+  });
+  const reviewKey = pullRequestReviewKey(reference);
+  const removeDrafts = usePullRequestReviewStore((store) => store.removeComments);
+  const clear = usePullRequestReviewStore((store) => store.clear);
+  const [summary, setSummary] = useState("");
+  const [sending, setSending] = useState(false);
+  const verdicts = [
+    { value: "comment", label: gt`Comment` },
+    { value: "approve", label: gt`Approve` },
+    { value: "request-changes", label: gt`Request changes` },
+  ] as const;
+  const send = async (verdict: (typeof verdicts)[number]["value"]) => {
+    setSending(true);
+    const sent = reportGitResult(
+      await submitReview({
+        environmentId,
+        input: {
+          ...reference,
+          ...(headSha === undefined ? {} : { expectedHeadSha: headSha }),
+          verdict,
+          body: summary.trim(),
+          comments: drafts.map(({ id: _id, ...comment }) => comment),
+        },
+      }),
+      gt`Could not submit the review`,
+    );
+    setSending(false);
+    if (!sent) return;
+    removeDrafts(
+      reviewKey,
+      drafts.map((draft) => draft.id),
+    );
+    setSummary("");
+    toastManager.add({ type: "success", title: gt`Review submitted` });
+  };
+  return (
+    <div className="flex basis-full flex-col gap-2 rounded-mk-10 border border-mk-accent bg-mk-panel p-3">
+      <span className="font-medium">{gt`Your review · ${{ count: drafts.length }} comments`}</span>
+      <textarea
+        aria-label={gt`Review summary`}
+        placeholder={gt`Summarize your review (optional)`}
+        value={summary}
+        onChange={(event) => setSummary(event.target.value)}
+        rows={2}
+        className="resize-y rounded-mk-8 border border-mk-line-2 bg-mk-code p-2 text-mk-12 text-mk-fg outline-none"
+      />
+      <div className="flex flex-wrap gap-1.5">
+        {verdicts.map(({ value, label }) => (
+          <button
+            key={value}
+            type="button"
+            disabled={sending}
+            onClick={() => void send(value)}
+            className={cn(
+              "h-8 cursor-pointer rounded-mk-8 px-3 text-mk-12 font-semibold disabled:cursor-default disabled:opacity-50",
+              value === "comment"
+                ? "bg-mk-accent text-mk-on-accent"
+                : "border border-mk-line-2 text-mk-fg",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+        <button
+          type="button"
+          disabled={sending}
+          onClick={() => clear(reviewKey)}
+          className="ml-auto h-8 cursor-pointer rounded-mk-8 px-3 text-mk-12 text-mk-muted"
+        >
+          {gt`Discard`}
+        </button>
+      </div>
     </div>
   );
 }

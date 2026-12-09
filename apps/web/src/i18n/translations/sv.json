@@ -23266,5 +23266,10 @@
   "5ee03caee6390210": "No text changes to show for this file",
   "79bd4ee29f67e3d1": "Add this folder as a project to see its pull requests.",
   "07d63a7da7a6448b": "Posting",
-  "30f6db03422ec848": "Comment"
+  "30f6db03422ec848": "Comment",
+  "3ec0781276edaf41": "Could not submit the review",
+  "a18c7dafddb7fbac": ["Your review · ", ["count"], " comments"],
+  "8da2cb2319c96a81": "Discard",
+  "dfd6fe914d4046a9": "Comment on this line",
+  "795f6b613f378165": "Remove"
 }
