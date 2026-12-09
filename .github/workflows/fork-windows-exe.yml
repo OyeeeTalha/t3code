@@ -1,0 +1,50 @@
+# Fork-only: builds the unsigned Windows installer (.exe) and attaches it to a
+# GitHub release on this repository. Runs when this branch is pushed. GitHub
+# only offers manual runs for workflows on the default branch, so there is no
+# workflow_dispatch here.
+name: Fork Windows EXE
+
+on:
+  push:
+    branches: [Talha/windows-exe-workflow]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+
+      - name: Install
+        run: vp install
+
+      - name: Build installer
+        run: vp run dist:desktop:win:x64
+
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="windows-${GITHUB_SHA::7}"
+          gh release create "$tag" release/*.exe \
+            --title "T3 Code for Windows ($tag)" \
+            --notes "Unsigned Windows x64 installer built from ${GITHUB_REF_NAME} at ${GITHUB_SHA}. Windows SmartScreen will warn on first run: More info, then Run anyway."
