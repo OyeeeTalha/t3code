@@ -3,21 +3,19 @@ import type { EnvironmentId, OrchestrationV2ProviderTurnTokenUsage } from "@t3to
 import { useGT } from "gt-react";
 import { useSyncExternalStore } from "react";
 
-import { usePrimarySettings } from "../../hooks/useSettings";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
-import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
-import { formatShortTimestamp } from "../../timestampFormat";
-import { Badge } from "../ui/badge";
-import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import { formatMockTokens, MockBlock } from "./MockBlock";
 
 const EXPIRING_SECONDS = 120;
 
 const TONE = {
-  warm: { text: "text-success-foreground", bar: "bg-success", badge: "success" },
-  expiring: { text: "text-warning-foreground", bar: "bg-warning", badge: "warning" },
-  cold: { text: "text-destructive-foreground", bar: "bg-destructive", badge: "error" },
+  warm: { text: "text-mk-green", pill: "bg-mk-green/12 text-mk-green", bar: "bg-mk-green" },
+  expiring: { text: "text-mk-amber", pill: "bg-mk-amber/14 text-mk-amber", bar: "bg-mk-amber" },
+  cold: { text: "text-mk-red", pill: "bg-mk-red/14 text-mk-red", bar: "bg-mk-red" },
 } as const;
+
+const CHIP = "rounded-full bg-mk-chip px-2 py-0.5 text-mk-fg-3";
 
 /** Time left before the provider drops the cached prompt. Only Claude reports an expiry. */
 export function ThreadDetailsPromptCache({
@@ -29,7 +27,6 @@ export function ThreadDetailsPromptCache({
 }) {
   const gt = useGT();
   const locale = useFormattingLocale();
-  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const expiresMs = Date.parse(usage.promptCacheExpiresAt ?? "");
   const ttlMs = usage.promptCacheTtlMs;
   // The expiry is stamped by the server, whose clock can differ from this device's. The snapshot
@@ -42,14 +39,21 @@ export function ThreadDetailsPromptCache({
   const secondsLeft = useSyncExternalStore(secondTick.subscribe, readSecondsLeft, readSecondsLeft);
   if (Number.isNaN(expiresMs) || ttlMs === undefined) return null;
 
-  const state = secondsLeft === 0 ? "cold" : secondsLeft < EXPIRING_SECONDS ? "expiring" : "warm";
+  const state = secondsLeft === 0 ? "cold" : secondsLeft <= EXPIRING_SECONDS ? "expiring" : "warm";
   const tone = TONE[state];
+  const [label, tip] = {
+    warm: [gt({ context: "prompt cache state" })`Warm`, gt`Send now · ~90% cheaper`],
+    expiring: [gt({ context: "prompt cache state" })`Expiring`, gt`Send now to keep it`],
+    cold: [gt({ context: "prompt cache state" })`Cold`, gt`Expired · compact first`],
+  }[state];
   const clock = [Math.floor(secondsLeft / 60), secondsLeft % 60]
     .map((part) => String(part).padStart(2, "0"))
     .join(":");
-  const time = (ms: number) =>
-    formatShortTimestamp(new Date(ms).toISOString(), timestampFormat, locale);
-
+  const time = new Intl.DateTimeFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
   // The TTL is a round 5 minutes or 1 hour.
   const unitMs = ttlMs < 3_600_000 ? 60_000 : 3_600_000;
   const duration = new Intl.NumberFormat(locale, {
@@ -59,48 +63,44 @@ export function ThreadDetailsPromptCache({
   }).format(ttlMs / unitMs);
 
   return (
-    <ThreadDetailsSection headingId="thread-details-prompt-cache-heading" title={gt`Prompt cache`}>
-      <div className="flex flex-col gap-2 px-2.5 text-xs">
-        <div className="flex items-end justify-between gap-3">
-          <div className="flex flex-col items-start gap-1">
-            <Badge size="sm" variant={tone.badge}>
-              {state === "warm"
-                ? gt({ context: "prompt cache state" })`Warm`
-                : state === "expiring"
-                  ? gt({ context: "prompt cache state" })`Expiring`
-                  : gt({ context: "prompt cache state" })`Cold`}
-            </Badge>
-            <span
-              role="timer"
-              className={cn("font-mono text-3xl leading-none font-medium tabular-nums", tone.text)}
-            >
-              {clock}
+    <MockBlock title={gt`Prompt cache`}>
+      <div className="flex items-end justify-between">
+        <div className="flex flex-col items-start gap-1">
+          <span className={cn("rounded-full px-2 py-0.5 text-mk-11 font-medium", tone.pill)}>
+            {label}
+          </span>
+          <span
+            role="timer"
+            className={cn(
+              "font-mk-mono text-mk-34 leading-none font-medium tabular-nums",
+              tone.text,
+            )}
+          >
+            {clock}
+          </span>
+        </div>
+        {usage.cachedInputTokens === undefined ? null : (
+          <div className="flex flex-col items-end gap-0.5">
+            <span className="font-mk-mono text-mk-15">
+              {formatMockTokens(usage.cachedInputTokens, locale)}
             </span>
+            <span className="text-mk-muted">{gt`tokens cached`}</span>
           </div>
-          {usage.cachedInputTokens === undefined ? null : (
-            <div className="flex flex-col items-end">
-              <span className="font-mono text-sm">
-                {formatContextWindowTokens(usage.cachedInputTokens, locale)}
-              </span>
-              <span className="text-muted-foreground">{gt`tokens from cache`}</span>
-            </div>
-          )}
-        </div>
-        <div className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden>
-          <div
-            className={cn("h-full rounded-full", tone.bar)}
-            style={{ width: `${Math.min(100, (secondsLeft * 100_000) / ttlMs)}%` }}
-          />
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <Badge size="sm" variant="secondary">
-            {gt`${{ duration }} TTL`}
-          </Badge>
-          <Badge size="sm" variant="secondary">
-            {time(expiresMs - ttlMs)} → {time(expiresMs)}
-          </Badge>
-        </div>
+        )}
       </div>
-    </ThreadDetailsSection>
+      <div className="h-1 overflow-hidden rounded-full bg-mk-track" aria-hidden>
+        <div
+          className={cn("h-full rounded-full", tone.bar)}
+          style={{ width: `${Math.min(100, (secondsLeft * 100_000) / ttlMs)}%` }}
+        />
+      </div>
+      <div className="flex flex-wrap gap-1.5 text-mk-11">
+        <span className={CHIP}>{gt`${{ duration }} TTL`}</span>
+        <span className={cn(CHIP, "font-mk-mono")}>
+          {time.format(expiresMs - ttlMs)} → {time.format(expiresMs)}
+        </span>
+        <span className={cn("rounded-full px-2 py-0.5", tone.pill)}>{tip}</span>
+      </div>
+    </MockBlock>
   );
 }
