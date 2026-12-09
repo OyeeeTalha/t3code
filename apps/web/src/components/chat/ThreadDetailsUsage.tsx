@@ -55,6 +55,37 @@ export interface ThreadDetailsUsageInput {
 
 export type UsageTone = "error" | "warning" | null;
 
+const CONTEXT_ZONES = [
+  {
+    from: 0,
+    size: 50,
+    name: msg({ context: "context window fill level" })`Healthy`,
+    text: "text-green-600 dark:text-green-400",
+    fill: "bg-green-500 dark:bg-green-400",
+  },
+  {
+    from: 50,
+    size: 25,
+    name: msg({ context: "context window fill level" })`Filling`,
+    text: "text-yellow-600 dark:text-yellow-400",
+    fill: "bg-yellow-500 dark:bg-yellow-400",
+  },
+  {
+    from: 75,
+    size: 15,
+    name: msg({ context: "context window fill level" })`High`,
+    text: "text-orange-600 dark:text-orange-400",
+    fill: "bg-orange-500 dark:bg-orange-400",
+  },
+  {
+    from: 90,
+    size: 10,
+    name: msg({ context: "context window fill level" })`Critical`,
+    text: "text-red-600 dark:text-red-400",
+    fill: "bg-red-500 dark:bg-red-400",
+  },
+];
+
 function limitTone(left: number): UsageTone {
   if (left <= 10) return "error";
   if (left <= 20) return "warning";
@@ -180,8 +211,20 @@ function UsageAccessRow({
   );
 }
 
-/** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
-export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
+/** The thread's context window. The fill is context used; the tick marks auto-compaction. */
+export function ThreadDetailsContext({
+  usage,
+  compact,
+  onCompact,
+  compactDisabled,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  /** A card short on room shows one row instead of the gauge. */
+  readonly compact: boolean;
+  /** Null when this thread's provider cannot compact. */
+  readonly onCompact: (() => void) | null;
+  readonly compactDisabled: boolean;
+}) {
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
     maxTokens !== null && usage.usedPercentage !== null
@@ -197,6 +240,83 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
   const locale = useLocale();
   const formattingLocale = useFormattingLocale();
   const usedTokens = formatContextWindowTokens(usage.usedTokens, formattingLocale);
+  if (!compact && used !== null && maxTokens !== null) {
+    const zone = CONTEXT_ZONES.findLast((candidate) => used >= candidate.from)!;
+    const tokens = (value: number) => formatContextWindowTokens(value, formattingLocale);
+    const rows = [
+      [gt({ context: "context tokens used" })`Used`, `${usedTokens} / ${tokens(maxTokens)}`],
+      ...(tick === null ? [] : [[gt`Auto-compact`, gt`at ${{ tokens: tokens(threshold!) }}`]]),
+      [gt`Room left`, tokens(Math.max(0, maxTokens - usage.usedTokens))],
+    ];
+    return (
+      <ThreadDetailsSection headingId="thread-details-context-heading" title={gt`Context window`}>
+        <div className="flex flex-col gap-2.5 px-2.5 text-xs">
+          <div className="flex items-center gap-3">
+            <div className="relative size-20 shrink-0">
+              <svg viewBox="0 0 36 36" className="size-full -rotate-90" aria-hidden>
+                {/* A radius of 100 / 2π makes dash lengths percentages. */}
+                <g fill="none" strokeWidth="3">
+                  <circle cx="18" cy="18" r="15.915" className="stroke-muted" />
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="15.915"
+                    stroke="currentColor"
+                    strokeDasharray={`${used} 100`}
+                    className={zone.text}
+                  />
+                  {tick === null ? null : (
+                    <circle
+                      cx="18"
+                      cy="18"
+                      r="15.915"
+                      strokeWidth="5"
+                      strokeDasharray="0.8 99.2"
+                      strokeDashoffset={-tick}
+                      className="stroke-foreground"
+                    />
+                  )}
+                </g>
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className={cn("font-mono text-base font-medium", zone.text)}>{used}%</span>
+                <span className="text-2xs text-muted-foreground">
+                  {gt({ context: "caption under a context window percentage" })`used`}
+                </span>
+              </div>
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className={cn("font-semibold", zone.text)}>{m(zone.name)}</span>
+              {rows.map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-2">
+                  <span className="truncate text-muted-foreground">{label}</span>
+                  <span className="font-mono whitespace-nowrap">{value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="relative flex h-1.5 gap-0.5" aria-hidden>
+            {CONTEXT_ZONES.map((segment) => (
+              <div
+                key={segment.from}
+                className={cn("rounded-sm", segment.fill, used < segment.from && "opacity-25")}
+                style={{ flex: segment.size }}
+              />
+            ))}
+            <div
+              className="absolute -top-1 h-3.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+              style={{ left: `${used}%` }}
+            />
+          </div>
+          {onCompact ? (
+            <Button variant="outline" size="sm" disabled={compactDisabled} onClick={onCompact}>
+              {gt`Compact now`}
+            </Button>
+          ) : null}
+        </div>
+      </ThreadDetailsSection>
+    );
+  }
   return (
     <ThreadDetailsSection
       headingId="thread-details-context-heading"

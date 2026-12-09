@@ -22800,5 +22800,15 @@
   "fdce7a834dd0dc4e": "Pop out into window",
   "3c308ae0ad70a2b1": "Right-click a thread to open it in its own window.",
   "d5955ff43dc976f4": "Thread pop-out windows",
-  "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window"
+  "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window",
+  "efa64cec3c17d3b3": "Healthy",
+  "f8925606cbb4fd96": "Filling",
+  "ea7aca36dacdd418": "High",
+  "de20a8282d96cef1": "Critical",
+  "e683eb06c0a5a3fd": "Used",
+  "d85063b951d1352c": "Auto-compact",
+  "aab1c62e9884a745": ["at ", ["tokens"]],
+  "ccde2418ed5186fc": "Room left",
+  "3e814304da3369a3": "used",
+  "353f06a88a38cba6": "Compact now"
 }

@@ -4549,6 +4549,10 @@ export default function ChatView(props: ChatViewProps) {
                     contextWindow: activeContextWindow,
                   }}
                   taskList={detailsTaskList}
+                  onCompactContext={
+                    compactThreadUnavailable ? null : onComposerCompactContextStable
+                  }
+                  compactDisabled={compactDisabled}
                 />
 
                 <PullRequestThreadDialogHost

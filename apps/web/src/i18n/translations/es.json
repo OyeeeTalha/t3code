@@ -23086,5 +23086,15 @@
   "fdce7a834dd0dc4e": "Abrir en ventana independiente",
   "3c308ae0ad70a2b1": "Haz clic derecho en un hilo para abrirlo en su propia ventana.",
   "d5955ff43dc976f4": "Ventanas emergentes de hilos",
-  "0419a86dcbff1088": "beta popout emergente separar flotante independiente hilo ventana"
+  "0419a86dcbff1088": "beta popout emergente separar flotante independiente hilo ventana",
+  "efa64cec3c17d3b3": "Saludable",
+  "f8925606cbb4fd96": "Llenándose",
+  "ea7aca36dacdd418": "Alto",
+  "de20a8282d96cef1": "Crítico",
+  "e683eb06c0a5a3fd": "Usado",
+  "d85063b951d1352c": "Autocompactación",
+  "aab1c62e9884a745": ["a las ", ["tokens"]],
+  "ccde2418ed5186fc": "Libre",
+  "3e814304da3369a3": "usado",
+  "353f06a88a38cba6": "Compactar ahora"
 }

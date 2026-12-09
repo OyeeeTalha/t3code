@@ -22935,5 +22935,15 @@
   "fdce7a834dd0dc4e": "Öppna i eget fönster",
   "3c308ae0ad70a2b1": "Högerklicka på en tråd för att öppna den i ett eget fönster.",
   "d5955ff43dc976f4": "Fristående trådfönster",
-  "0419a86dcbff1088": "beta popout lossa flytande fristående tråd fönster"
+  "0419a86dcbff1088": "beta popout lossa flytande fristående tråd fönster",
+  "efa64cec3c17d3b3": "Bra",
+  "f8925606cbb4fd96": "Fylls på",
+  "ea7aca36dacdd418": "Hög",
+  "de20a8282d96cef1": "Kritisk",
+  "e683eb06c0a5a3fd": "Använt",
+  "d85063b951d1352c": "Autokomprimering",
+  "aab1c62e9884a745": ["vid ", ["tokens"]],
+  "ccde2418ed5186fc": "Kvar",
+  "3e814304da3369a3": "använt",
+  "353f06a88a38cba6": "Komprimera nu"
 }

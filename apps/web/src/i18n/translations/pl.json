@@ -24727,5 +24727,15 @@
   "fdce7a834dd0dc4e": "Otwórz w osobnym oknie",
   "3c308ae0ad70a2b1": "Kliknij wątek prawym przyciskiem myszy, aby otworzyć go w osobnym oknie.",
   "d5955ff43dc976f4": "Osobne okna wątków",
-  "0419a86dcbff1088": "beta popout odłącz pływające osobne wątek okno"
+  "0419a86dcbff1088": "beta popout odłącz pływające osobne wątek okno",
+  "efa64cec3c17d3b3": "Dobry",
+  "f8925606cbb4fd96": "Zapełnia się",
+  "ea7aca36dacdd418": "Wysoki",
+  "de20a8282d96cef1": "Krytyczny",
+  "e683eb06c0a5a3fd": "Użyte",
+  "d85063b951d1352c": "Autokompakcja",
+  "aab1c62e9884a745": ["przy ", ["tokens"]],
+  "ccde2418ed5186fc": "Wolne",
+  "3e814304da3369a3": "użyte",
+  "353f06a88a38cba6": "Kompaktuj teraz"
 }
