@@ -21528,5 +21528,12 @@
   "fdce7a834dd0dc4e": "弹出到独立窗口",
   "3c308ae0ad70a2b1": "右键点击会话即可在独立窗口中打开。",
   "d5955ff43dc976f4": "独立会话窗口",
-  "0419a86dcbff1088": "beta 弹出 独立 浮动 窗口 会话"
+  "0419a86dcbff1088": "beta 弹出 独立 浮动 窗口 会话",
+  "eaf7bf67094f998e": "Input",
+  "5bb70820cedb36af": "Output",
+  "557a658d15859999": "Turns",
+  "77cfcdf0c342b880": "Session usage",
+  "1adfdd96198cbffa": "Cache hit rate",
+  "a31e6818fdad9a08": "Est. cost",
+  "295cde709c72262a": "Open usage →"
 }

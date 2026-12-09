@@ -32,6 +32,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
+import type { ClaudeSessionRef } from "./ThreadDetailsSessionUsage";
 import {
   nextPoolReset,
   poolSources,
@@ -51,6 +52,7 @@ export interface ThreadDetailsUsageInput {
   readonly providers: readonly ServerProvider[];
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
+  readonly claudeSession: ClaudeSessionRef | null;
 }
 
 export type UsageTone = "error" | "warning" | null;
@@ -68,7 +70,9 @@ export function ThreadDetailsUsage({
   model,
   providers,
   sources,
-}: Omit<ThreadDetailsUsageInput, "contextWindow"> & { readonly environmentId: EnvironmentId }) {
+}: Omit<ThreadDetailsUsageInput, "contextWindow" | "claudeSession"> & {
+  readonly environmentId: EnvironmentId;
+}) {
   const gt = useGT();
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);

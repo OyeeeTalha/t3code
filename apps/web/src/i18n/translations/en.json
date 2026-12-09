@@ -22800,5 +22800,12 @@
   "fdce7a834dd0dc4e": "Pop out into window",
   "3c308ae0ad70a2b1": "Right-click a thread to open it in its own window.",
   "d5955ff43dc976f4": "Thread pop-out windows",
-  "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window"
+  "0419a86dcbff1088": "beta popout pop out detach floating standalone thread window",
+  "eaf7bf67094f998e": "Input",
+  "5bb70820cedb36af": "Output",
+  "557a658d15859999": "Turns",
+  "77cfcdf0c342b880": "Session usage",
+  "1adfdd96198cbffa": "Cache hit rate",
+  "a31e6818fdad9a08": "Est. cost",
+  "295cde709c72262a": "Open usage →"
 }

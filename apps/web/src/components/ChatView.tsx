@@ -4547,6 +4547,18 @@ export default function ChatView(props: ChatViewProps) {
                     providers: providerStatuses,
                     sources: serverConfig?.usageLimitSources ?? EMPTY_USAGE_LIMIT_SOURCES,
                     contextWindow: activeContextWindow,
+                    claudeSession:
+                      activeProviderThread?.driver === "claudeAgent" &&
+                      activeProviderThread.nativeThreadRef?.nativeId
+                        ? {
+                            providerInstanceId: activeProviderThread.providerInstanceId,
+                            sessionId: activeProviderThread.nativeThreadRef.nativeId,
+                            revision:
+                              serverProjection?.providerTurns.filter(
+                                (turn) => turn.status !== "running",
+                              ).length ?? 0,
+                          }
+                        : null,
                   }}
                   taskList={detailsTaskList}
                 />
