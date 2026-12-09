@@ -61,6 +61,16 @@ export function createGitWorkspaceEnvironmentAtoms<R, E>(
       label: "environment-data:git-workspace:create-pr",
       tag: WS_METHODS.gitWorkspaceCreatePr,
     }),
+    agentFiles: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-workspace:agent-files",
+      tag: WS_METHODS.gitWorkspaceAgentFiles,
+      staleTimeMs: 30_000,
+    }),
+    checkLog: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-workspace:check-log",
+      tag: WS_METHODS.gitWorkspaceCheckLog,
+      staleTimeMs: 60_000,
+    }),
     suggestCommit: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:git-workspace:suggest-commit",
       tag: WS_METHODS.gitWorkspaceSuggestCommit,

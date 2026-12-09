@@ -172,7 +172,7 @@ export function GitCreatePrScreen({ environmentId, cwd }: GitScreenProps) {
     if (number !== null) {
       void navigate({
         to: "/git",
-        search: { env: environmentId, cwd, tab: "history" },
+        search: { env: environmentId, cwd, tab: "pulls", pr: number },
         replace: true,
       });
     }

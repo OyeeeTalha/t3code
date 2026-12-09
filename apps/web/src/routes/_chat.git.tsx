@@ -10,7 +10,13 @@ export const Route = createFileRoute("/_chat/git")({
     const env = text(search.env);
     const cwd = text(search.cwd);
     const tab = text(search.tab);
-    return { ...(env ? { env } : {}), ...(cwd ? { cwd } : {}), ...(tab ? { tab } : {}) };
+    const pr = Number(search.pr);
+    return {
+      ...(env ? { env } : {}),
+      ...(cwd ? { cwd } : {}),
+      ...(tab ? { tab } : {}),
+      ...(Number.isInteger(pr) && pr > 0 ? { pr } : {}),
+    };
   },
   component: GitWorkspacePage,
 });

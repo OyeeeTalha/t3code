@@ -6,6 +6,7 @@ export const GIT_SCREENS = [
   { tab: "history", setting: "gitHistory", label: msg("History") },
   { tab: "changes", setting: "gitChanges", label: msg("Changes") },
   { tab: "conflicts", setting: "gitConflicts", label: msg("Conflicts") },
+  { tab: "pulls", setting: "gitPullRequests", label: msg("Pull requests") },
   { tab: "newPr", setting: "gitCreatePr", label: msg("New PR") },
 ] as const satisfies ReadonlyArray<{
   tab: string;
@@ -19,6 +20,8 @@ export interface GitSearch {
   readonly env?: string;
   readonly cwd?: string;
   readonly tab?: string;
+  /** The pull request the review tab opens on. */
+  readonly pr?: number;
 }
 
 export const enabledGitScreens = (settings: ClientSettings) =>

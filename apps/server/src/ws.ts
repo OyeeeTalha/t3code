@@ -4348,6 +4348,9 @@ export const layerWsRpc = (
             Effect.provideService(GitWorkflowService.GitWorkflowService, gitWorkflow),
             Effect.ensuring(refreshGitStatus(input.cwd).pipe(Effect.ignore({ log: true }))),
           ),
+        [WS_METHODS.gitWorkspaceAgentFiles]: (input) =>
+          inGitWorkspace(GitWorkspace.agentFiles(input)),
+        [WS_METHODS.gitWorkspaceCheckLog]: (input) => inGitWorkspace(GitWorkspace.checkLog(input)),
         [WS_METHODS.gitWorkspaceRun]: (input) =>
           // Only actions that move HEAD or rewrite files can pull work out from under an agent.
           (GitWorkspace.rewritesCheckout(input.action)

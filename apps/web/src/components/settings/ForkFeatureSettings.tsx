@@ -27,6 +27,11 @@ const FEATURES: ReadonlyArray<{ key: BooleanSetting; title: string; description:
     description: msg("Choose a side for each conflict, then continue or abort."),
   },
   {
+    key: "gitPullRequests",
+    title: msg("Pull request review"),
+    description: msg("Merge readiness, files, checks and comments in one place."),
+  },
+  {
     key: "gitCreatePr",
     title: msg("New pull request"),
     description: msg("Write a description with a co-writer, pick reviewers and open it."),

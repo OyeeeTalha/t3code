@@ -203,6 +203,10 @@ import {
   GitWorkspaceActionInput,
   GitWorkspaceChecks,
   GitWorkspaceChanges,
+  GitWorkspaceAgentFiles,
+  GitWorkspaceAgentFilesInput,
+  GitWorkspaceCheckLog,
+  GitWorkspaceCheckLogInput,
   GitWorkspacePrDraft,
   GitWorkspacePrDraftInput,
   GitWorkspaceWritePrInput,
@@ -620,6 +624,8 @@ export const WS_METHODS = {
   gitWorkspaceCommit: "gitWorkspace.commit",
   gitWorkspaceChecks: "gitWorkspace.checks",
   gitWorkspaceRun: "gitWorkspace.run",
+  gitWorkspaceAgentFiles: "gitWorkspace.agentFiles",
+  gitWorkspaceCheckLog: "gitWorkspace.checkLog",
   gitWorkspacePrDraft: "gitWorkspace.prDraft",
   gitWorkspaceWritePr: "gitWorkspace.writePr",
   gitWorkspaceCreatePr: "gitWorkspace.createPr",
@@ -2231,6 +2237,18 @@ const WsGitWorkspaceCreatePrRpc = Rpc.make(WS_METHODS.gitWorkspaceCreatePr, {
   error: Schema.Union([GitManagerServiceError, EnvironmentAuthorizationError]),
 });
 
+const WsGitWorkspaceAgentFilesRpc = Rpc.make(WS_METHODS.gitWorkspaceAgentFiles, {
+  payload: GitWorkspaceAgentFilesInput,
+  success: GitWorkspaceAgentFiles,
+  error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsGitWorkspaceCheckLogRpc = Rpc.make(WS_METHODS.gitWorkspaceCheckLog, {
+  payload: GitWorkspaceCheckLogInput,
+  success: GitWorkspaceCheckLog,
+  error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
+});
+
 const WsGitWorkspaceRunRpc = Rpc.make(WS_METHODS.gitWorkspaceRun, {
   payload: GitWorkspaceActionInput,
   error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
@@ -3023,6 +3041,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsGitWorkspaceCommitRpc,
   WsGitWorkspaceChecksRpc,
   WsGitWorkspaceRunRpc,
+  WsGitWorkspaceAgentFilesRpc,
+  WsGitWorkspaceCheckLogRpc,
   WsGitWorkspacePrDraftRpc,
   WsGitWorkspaceWritePrRpc,
   WsGitWorkspaceCreatePrRpc,

@@ -1,9 +1,11 @@
 import {
   type GitWorkspaceActionInput,
+  type GitWorkspaceAgentFilesInput,
   type GitWorkspaceChange,
   type GitWorkspaceFileDiffInput,
   GitCommandError,
   type GitWorkspaceCheck,
+  type GitWorkspaceCheckLogInput,
   type GitWorkspaceChecksInput,
   type GitWorkspaceCommitInput,
   type GitWorkspaceCreatePrInput,
@@ -691,6 +693,61 @@ export const createPullRequest = Effect.fn("GitWorkspace.createPullRequest")(fun
       ...(created.labelsAdded === false ? ["labels" as const] : []),
       ...(reviewed ? [] : ["reviewers" as const]),
     ],
+  };
+});
+
+export const agentFiles = Effect.fn("GitWorkspace.agentFiles")(function* ({
+  cwd,
+  base,
+  head,
+}: GitWorkspaceAgentFilesInput) {
+  // A fork's head is not on origin, which leaves the list empty rather than wrong.
+  const output = yield* run(
+    "GitWorkspace.agentFiles",
+    cwd,
+    [
+      "log",
+      "--max-count=250",
+      "--no-renames",
+      "--name-only",
+      `--format=${RECORD}%(trailers:key=Co-authored-by,valueonly,separator=%x1d)`,
+      `refs/remotes/origin/${base}..refs/remotes/origin/${head}`,
+      "--",
+    ],
+    { allowNonZeroExit: true, maxOutputBytes: MAX_LIST_BYTES, appendTruncationMarker: true },
+  );
+  const paths = output.split(RECORD).flatMap((commit) => {
+    const [trailers = "", ...files] = commit.split("\n");
+    return agentFromTrailers(trailers) ? files.filter((file) => file !== "") : [];
+  });
+  return { paths: [...new Set(paths)] };
+});
+
+const JOB_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/actions\/runs\/\d+\/job\/(\d+)/;
+const LOG_LINES = 40;
+
+/** `gh run view --log` prefixes each line with the job, the step and a timestamp. */
+export const logTail = (log: string) =>
+  lines(log)
+    .slice(-LOG_LINES)
+    .map((line) => line.replace(/^[^\t]*\t[^\t]*\t\uFEFF?(?:\d{4}-\d\d-\d\dT[\d:.]+Z ?)?/, ""))
+    .join("\n");
+
+export const checkLog = Effect.fn("GitWorkspace.checkLog")(function* ({
+  cwd,
+  url,
+}: GitWorkspaceCheckLogInput) {
+  const [, repository, job] = JOB_URL.exec(url) ?? [];
+  const remotes = yield* run("GitWorkspace.checkLog", cwd, ["remote", "-v"]);
+  // The host's `gh` can read other repositories; a client may only ask about this checkout's.
+  const known = lines(remotes).some(
+    (line) => repositoryName(line.split(/\s+/)[1] ?? "") === repository,
+  );
+  if (!repository || !job || !known) return { log: "" };
+  return {
+    log: logTail(
+      yield* gh(cwd, ["run", "view", "--repo", repository, "--job", job, "--log-failed"]),
+    ),
   };
 });
 

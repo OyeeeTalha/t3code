@@ -66,6 +66,7 @@ const clientSettings: ClientSettings = {
   gitChanges: true,
   gitConflicts: true,
   gitCreatePr: true,
+  gitPullRequests: true,
   threadDetailsItems: {},
   threadDetailsOrder: [],
   sidebarRowLayout: {},

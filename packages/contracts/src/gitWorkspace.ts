@@ -359,3 +359,24 @@ export const GitWorkspaceCreatedPr = Schema.Struct({
   missed: Schema.Array(Schema.Literals(["draft", "labels", "reviewers"])),
 });
 export type GitWorkspaceCreatedPr = typeof GitWorkspaceCreatedPr.Type;
+
+export const GitWorkspaceAgentFilesInput = Schema.Struct({
+  ...GitWorkspaceCwdFields,
+  /** Branch names on the `origin` remote. */
+  base: TrimmedNonEmptyString,
+  head: TrimmedNonEmptyString,
+});
+export type GitWorkspaceAgentFilesInput = typeof GitWorkspaceAgentFilesInput.Type;
+
+export const GitWorkspaceAgentFiles = Schema.Struct({ paths: Schema.Array(Schema.String) });
+export type GitWorkspaceAgentFiles = typeof GitWorkspaceAgentFiles.Type;
+
+export const GitWorkspaceCheckLogInput = Schema.Struct({
+  ...GitWorkspaceCwdFields,
+  url: TrimmedNonEmptyString,
+});
+export type GitWorkspaceCheckLogInput = typeof GitWorkspaceCheckLogInput.Type;
+
+/** The end of a failed job's log. Empty when the host does not give one. */
+export const GitWorkspaceCheckLog = Schema.Struct({ log: Schema.String });
+export type GitWorkspaceCheckLog = typeof GitWorkspaceCheckLog.Type;

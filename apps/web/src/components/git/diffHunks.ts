@@ -70,3 +70,14 @@ export function splitRows(lines: ReadonlyArray<DiffLine>) {
   flush();
   return rows;
 }
+
+/** One entry per file of a multi-file patch, named by its new path, or its old one if deleted. */
+export function splitPatch(patch: string): Array<{ path: string; patch: string }> {
+  return patch.split(/^(?=diff --git )/m).flatMap((section) => {
+    const path =
+      /^\+\+\+ b\/(.*)$/m.exec(section)?.[1] ??
+      /^--- a\/(.*)$/m.exec(section)?.[1] ??
+      /^diff --git a\/.* b\/(.*)$/m.exec(section)?.[1];
+    return path === undefined ? [] : [{ path: path.replace(/\t$/, ""), patch: section }];
+  });
+}

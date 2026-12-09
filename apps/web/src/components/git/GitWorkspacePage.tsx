@@ -9,6 +9,7 @@ import { GitChangesScreen } from "./GitChangesScreen";
 import { GitConflictsScreen } from "./GitConflictsScreen";
 import { GitCreatePrScreen } from "./GitCreatePrScreen";
 import { GitHistoryScreen } from "./GitHistoryScreen";
+import { GitPullsScreen } from "./GitPullsScreen";
 import { enabledGitScreens, type GitTab } from "./gitScreens";
 import type { GitScreenProps } from "./GitHeader";
 
@@ -16,6 +17,7 @@ const SCREENS: Record<GitTab, (props: GitScreenProps) => ReactNode> = {
   history: GitHistoryScreen,
   changes: GitChangesScreen,
   conflicts: GitConflictsScreen,
+  pulls: GitPullsScreen,
   newPr: GitCreatePrScreen,
 };
 
