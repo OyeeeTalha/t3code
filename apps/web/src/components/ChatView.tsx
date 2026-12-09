@@ -181,6 +181,7 @@ import { AsyncResult } from "effect/reactivity";
 import { isElectron } from "../env";
 import { useActiveThreadRef } from "../hooks/useActiveThreadRef";
 import { composerRequiresModifier, formatAssistantCitationForComposer } from "../composer-logic";
+import { revealTimelineMessage } from "../speech/readAloudHighlight";
 import {
   deriveTimelineEntriesFromVisibleTurnItems,
   derivePhase,
@@ -4553,6 +4554,11 @@ export default function ChatView(props: ChatViewProps) {
                     agents: serverProjection?.subagents ?? [],
                     turnItems: serverVisibleTurnItems,
                     onOpenThread: onOpenRelatedThreadStable,
+                  }}
+                  artifacts={{
+                    turnItems: serverVisibleTurnItems,
+                    onJumpToMessage: (messageId) =>
+                      revealTimelineMessage(`${routeThreadKey}:${messageId}`),
                   }}
                 />
 

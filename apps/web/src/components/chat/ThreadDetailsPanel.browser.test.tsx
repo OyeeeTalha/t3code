@@ -334,6 +334,7 @@ function Panel({
         usage={{ providers: [] } as never}
         agents={{ agents: [] } as never}
         taskList={null}
+        artifacts={{ turnItems: [] } as never}
       />
     </ChatCanvasContext>
   );

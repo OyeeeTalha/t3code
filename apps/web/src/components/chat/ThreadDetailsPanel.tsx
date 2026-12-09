@@ -39,6 +39,7 @@ import {
   THREAD_DETAILS_ITEMS,
   type ThreadDetailsBlockId,
 } from "./threadDetailsItems";
+import { ThreadDetailsArtifacts, type ThreadDetailsArtifactsInput } from "./ThreadDetailsArtifacts";
 import { ThreadDetailsBlocks } from "./ThreadDetailsBlocks";
 import {
   ThreadDetailsAgents,
@@ -105,6 +106,7 @@ interface ThreadDetailsPanelProps extends Pick<
   usage: ThreadDetailsUsageInput;
   taskList: TaskListPlan | null;
   agents: ThreadDetailsAgentsInput;
+  artifacts: ThreadDetailsArtifactsInput;
 }
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
@@ -339,6 +341,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
             visible.context && props.usage.contextWindow ? (
               <ThreadDetailsContext usage={props.usage.contextWindow} />
             ) : null,
+          artifacts: visible.artifacts ? <ThreadDetailsArtifacts {...props.artifacts} /> : null,
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />
           ) : null,

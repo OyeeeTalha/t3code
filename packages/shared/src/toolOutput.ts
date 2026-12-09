@@ -452,3 +452,38 @@ export function omitToolOutputImageData(value: unknown): unknown {
   }
   return omit(value);
 }
+
+const CLAUDE_ARTIFACT_URL = /https:\/\/claude\.ai\/(?:code\/|public\/)?artifacts?\/[\w-]+/u;
+// Reading and listing tools print links to artifacts this thread did not publish.
+const ARTIFACT_READ_TOOL = /(?:^|__)(?:list|read|get|describe)_/u;
+const MAX_ARTIFACT_NODES = 50;
+
+export interface ClaudeArtifact {
+  readonly url: string;
+  readonly title?: string;
+}
+
+/** The claude.ai artifact a tool call published, if any. Also reads back its own wire form. */
+export function findClaudeArtifact(
+  toolName: string | null | undefined,
+  input: unknown,
+  output: unknown,
+): ClaudeArtifact | undefined {
+  if (ARTIFACT_READ_TOOL.test(toolName ?? "")) return undefined;
+  const pending = [output];
+  let url: string | undefined;
+  for (let seen = 0; !url && pending.length > 0 && seen < MAX_ARTIFACT_NODES; seen += 1) {
+    const node = pending.shift();
+    if (typeof node === "string") url = CLAUDE_ARTIFACT_URL.exec(node.slice(0, 65_536))?.[0];
+    else if (Array.isArray(node)) pending.push(...node.slice(0, MAX_ARTIFACT_NODES));
+    else if (Predicate.isObject(node)) pending.push(...Object.values(node));
+  }
+  if (!url) return undefined;
+  const compacted = Predicate.isObject(output) ? output.artifact : undefined;
+  const title =
+    (Predicate.isObject(compacted) ? compacted.title : undefined) ??
+    (Predicate.isObject(input) ? input.title : undefined);
+  return typeof title === "string" && title.trim()
+    ? { url, title: title.trim().slice(0, 120) }
+    : { url };
+}

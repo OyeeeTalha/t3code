@@ -23438,5 +23438,9 @@
   "b63454e3653f37be": [["total"], " · ", ["running"], " running"],
   "20102b1884591f73": "No agents yet",
   "60b8d975e1350c32": "Open agent thread",
-  "493139a2c63e3a37": "Agents tab"
+  "493139a2c63e3a37": "Agents tab",
+  "0d1064f98a020573": ["Artifacts · ", ["count"]],
+  "f02d2b6233c9e3ee": "Untitled artifact",
+  "cd17f22f1aac0a4f": ["Jump to the message for ", ["title"]],
+  "bbb056dfb2f5537f": "Artifacts"
 }
