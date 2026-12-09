@@ -332,8 +332,7 @@ function Panel({
         onUpdateProjectScript={scriptResult}
         onDeleteProjectScript={scriptResult}
         usage={{} as never}
-        onCompactContext={null}
-        compactDisabled
+        compaction={{} as never}
         taskList={null}
       />
     </ChatCanvasContext>

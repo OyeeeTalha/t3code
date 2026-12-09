@@ -1749,6 +1749,23 @@ export default function ChatView(props: ChatViewProps) {
       item.status === "running",
   );
   const compactCommandIsActive = compactRequestIsActive && !compactionSettled;
+  const latestCompactionIndex = serverVisibleTurnItems.findLastIndex(
+    ({ item }) => item.type === "compaction",
+  );
+  const latestCompactionItem = serverVisibleTurnItems[latestCompactionIndex]?.item;
+  const latestCompactionResult =
+    latestCompactionItem?.type === "compaction" &&
+    latestCompactionItem.status === "completed" &&
+    latestCompactionItem.beforeTokenCount !== undefined &&
+    latestCompactionItem.afterTokenCount !== undefined &&
+    !serverVisibleTurnItems
+      .slice(latestCompactionIndex + 1)
+      .some(({ item }) => item.type === "user_message")
+      ? {
+          before: latestCompactionItem.beforeTokenCount,
+          after: latestCompactionItem.afterTokenCount,
+        }
+      : null;
   const isCompacting =
     (isSendBusy || phase === "connecting" || phase === "running") &&
     (compactionRunning || compactCommandIsActive);
@@ -3317,6 +3334,15 @@ export default function ChatView(props: ChatViewProps) {
     if (compactDisabled) return;
     void sendStandaloneCommand("/compact", gt`Failed to compact context.`);
   };
+  // Leaves the command in the composer, so the user writes the focus and sends it.
+  const onCompactWithFocusStable = useStableCallback(() => {
+    const draft = promptRef.current;
+    const next = draft.startsWith("/compact ") ? draft : `/compact ${draft}`;
+    promptRef.current = next;
+    setComposerDraftPrompt(composerDraftTarget, next);
+    composerRef.current?.resetCursorState({ cursor: next.length });
+    scheduleComposerFocusStable();
+  });
 
   const {
     getModelDisabledReason,
@@ -4549,10 +4575,15 @@ export default function ChatView(props: ChatViewProps) {
                     contextWindow: activeContextWindow,
                   }}
                   taskList={detailsTaskList}
-                  onCompactContext={
-                    compactThreadUnavailable ? null : onComposerCompactContextStable
-                  }
-                  compactDisabled={compactDisabled}
+                  compaction={{
+                    onCompact: compactThreadUnavailable ? null : onComposerCompactContextStable,
+                    // Only Claude's /compact reads instructions after the command.
+                    onCompactWithFocus:
+                      selectedProvider === "claudeAgent" ? onCompactWithFocusStable : null,
+                    disabled: compactDisabled,
+                    running: isCompacting,
+                    result: latestCompactionResult,
+                  }}
                 />
 
                 <PullRequestThreadDialogHost

@@ -31,6 +31,7 @@ import {
   type ThreadDetailsUsageInput,
 } from "./ThreadDetailsUsage";
 import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
+import type { ContextCompaction } from "./ThreadDetailsContextGauge";
 import type { TaskListPlan } from "../../session-logic";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import {
@@ -97,8 +98,7 @@ interface ThreadDetailsPanelProps extends Pick<
   onUpdateProjectScript: ComponentProps<typeof ProjectScriptsControl>["onUpdateScript"];
   onDeleteProjectScript: (scriptId: string) => Promise<ProjectScriptActionResult>;
   usage: ThreadDetailsUsageInput;
-  onCompactContext: (() => void) | null;
-  compactDisabled: boolean;
+  compaction: ContextCompaction;
   taskList: TaskListPlan | null;
 }
 
@@ -321,8 +321,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               <ThreadDetailsContext
                 usage={props.usage.contextWindow}
                 compact={density !== "full"}
-                onCompact={props.onCompactContext}
-                compactDisabled={props.compactDisabled}
+                compaction={props.compaction}
               />
             ) : null,
           machineLoad: visible.machineLoad ? (
