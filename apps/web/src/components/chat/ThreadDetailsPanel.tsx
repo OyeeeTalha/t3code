@@ -361,13 +361,9 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 usage={props.usage.promptCache}
               />
             ) : null,
-          sessionUsage:
-            visible.sessionUsage && props.usage.claudeSession ? (
-              <ThreadDetailsSessionUsage
-                environmentId={props.environmentId}
-                session={props.usage.claudeSession}
-              />
-            ) : null,
+          sessionUsage: visible.sessionUsage ? (
+            <ThreadDetailsSessionUsage environmentId={props.environmentId} usage={props.usage} />
+          ) : null,
           agentControls:
             visible.agentControls && props.usage.claudeControls ? (
               <ThreadDetailsAgentControls

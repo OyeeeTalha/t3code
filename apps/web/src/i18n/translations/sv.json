@@ -23242,11 +23242,7 @@
   "8cc59d4de3286147": "Auto-compact next turn",
   "804a569c67c73f7b": "Compacted",
   "dc9fc72d6040779e": "With focus…",
-  "eaf7bf67094f998e": "Input",
-  "5bb70820cedb36af": "Output",
-  "557a658d15859999": "Turns",
   "77cfcdf0c342b880": "Session usage",
-  "1adfdd96198cbffa": "Cache hit rate",
   "295cde709c72262a": "Open usage →",
   "ff279ef052cfef38": "Off",
   "5b4565e9ca9c8fd4": ["At ", ["tokens"]],
@@ -23274,5 +23270,9 @@
   "795f6b613f378165": "Remove",
   "9fee73fef652b246": "Comments",
   "caf7456719363b47": "No comments on this pull request yet",
-  "ab976ceff43cea22": "Outdated"
+  "ab976ceff43cea22": "Outdated",
+  "fbeeba2228528131": "5-hour limit",
+  "1ab673a0ed313801": "Weekly limit",
+  "2a8a3f04d471d165": "left",
+  "0a5c2d1a03876bbb": "Turns"
 }

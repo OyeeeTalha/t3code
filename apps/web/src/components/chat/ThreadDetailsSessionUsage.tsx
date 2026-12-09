@@ -1,20 +1,176 @@
 import type { EnvironmentId, UsageSessionInput } from "@t3tools/contracts";
+import {
+  paceOf,
+  paceRemainingPercent,
+  type LimitPace,
+  remainingPercent,
+} from "@t3tools/shared/usageLimits";
+import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { useEffect } from "react";
 
+import { useNowMinute } from "../../hooks/useNowMinute";
+import { usePrimarySettings } from "../../hooks/useSettings";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { cn } from "../../lib/utils";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import { formatMockTokens, MockBlock } from "./MockBlock";
+import { formatUpcomingTimestamp } from "../../timestampFormat";
+import { MockBlock } from "./MockBlock";
+import { limitTone, PACE_LABEL, type ThreadDetailsUsageInput } from "./ThreadDetailsUsage";
+import { nextPoolReset, resolveThreadDetailsLimits } from "./ThreadDetailsUsage.logic";
 
 export interface ClaudeSessionRef extends UsageSessionInput {
   /** Changes when a turn settles, so the totals are read again. */
   readonly revision: number;
 }
 
+interface LimitCard {
+  readonly kind: "session" | "weekly";
+  readonly left: number;
+  /** Share of the window still ahead, for the pace marker. */
+  readonly timeLeft: number | null;
+  readonly pace: LimitPace | null;
+  readonly resetsAt: string | null;
+  readonly resetsInMs: number | null;
+}
+
+/** The 5-hour and weekly windows of the thread's provider; other windows live on the usage page. */
+function limitCards(usage: ThreadDetailsUsageInput, now: number): LimitCard[] {
+  const resolved = resolveThreadDetailsLimits(
+    usage.providerInstanceId,
+    usage.model,
+    usage.providers,
+    usage.sources,
+    now,
+  );
+  if (!resolved) return [];
+  const cards = (["session", "weekly"] as const).flatMap((kind) => {
+    if (resolved.kind === "pool") {
+      const window = resolved.windows.find((entry) => entry.kind === kind);
+      if (!window) return [];
+      const next = nextPoolReset(window, now);
+      return [
+        {
+          kind,
+          left: window.remainingPercent,
+          timeLeft: window.paceRemainingPercent,
+          pace: window.pace,
+          resetsAt: next?.member.window.resetsAt ?? null,
+          resetsInMs: next ? next.at - now : null,
+        },
+      ];
+    }
+    const window = resolved.limits.windows.find((entry) => entry.kind === kind);
+    if (!window) return [];
+    const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
+    return [
+      {
+        kind,
+        left: remainingPercent(window),
+        timeLeft: paceRemainingPercent(window, now),
+        pace: paceOf(window, now),
+        resetsAt: window.resetsAt && resetsAt > now ? window.resetsAt : null,
+        resetsInMs: window.resetsAt && resetsAt > now ? resetsAt - now : null,
+      },
+    ];
+  });
+  return cards;
+}
+
+/** The 5-hour and weekly limits first; this session's spend and turns are a footnote. */
 export function ThreadDetailsSessionUsage({
+  environmentId,
+  usage,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly usage: ThreadDetailsUsageInput;
+}) {
+  const gt = useGT();
+  const nowMinute = useNowMinute();
+  const now = Date.parse(`${nowMinute}:00Z`);
+  const cards = limitCards(usage, now);
+  if (cards.length === 0 && !usage.claudeSession) return null;
+
+  return (
+    <MockBlock title={gt`Session usage`}>
+      {cards.map((card) => (
+        <LimitGauge key={card.kind} card={card} now={now} />
+      ))}
+      <div className="flex items-center justify-between gap-2">
+        {usage.claudeSession ? (
+          <SessionTotals environmentId={environmentId} session={usage.claudeSession} />
+        ) : (
+          <span />
+        )}
+        <Link to="/usage" className="shrink-0 text-mk-accent">
+          {gt`Open usage →`}
+        </Link>
+      </div>
+    </MockBlock>
+  );
+}
+
+function LimitGauge({ card, now }: { readonly card: LimitCard; readonly now: number }) {
+  const gt = useGT();
+  const m = useMessages();
+  const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
+  const tone = limitTone(card.left);
+  const reset =
+    card.resetsAt !== null && card.resetsInMs !== null
+      ? gt`Resets in ${{ duration: formatDuration(card.resetsInMs, m) }} · ${{ time: formatUpcomingTimestamp(card.resetsAt, timestampFormat, now, undefined, m) }}`
+      : null;
+  return (
+    <div
+      role="group"
+      aria-label={card.kind === "session" ? gt`5-hour limit` : gt`Weekly limit`}
+      className="flex flex-col gap-2 rounded-mk-10 bg-mk-chip p-3"
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-mk-muted">
+          {card.kind === "session" ? gt`5-hour limit` : gt`Weekly limit`}
+        </span>
+        <span
+          className={cn(
+            "font-mk-mono text-mk-17 font-medium",
+            tone === "error" ? "text-mk-red" : tone === "warning" ? "text-mk-amber" : "text-mk-fg",
+          )}
+        >
+          {card.left}%{" "}
+          <span className="font-mk text-mk-11 font-normal text-mk-muted">{gt`left`}</span>
+        </span>
+      </div>
+      <div className="relative h-1.5 rounded-full bg-mk-track" aria-hidden>
+        {card.left > 0 ? (
+          <div
+            className={cn(
+              "absolute inset-y-0 left-0 rounded-full",
+              tone === "error" ? "bg-mk-red" : tone === "warning" ? "bg-mk-amber" : "bg-mk-accent",
+            )}
+            style={{ width: `max(${card.left}%, 6px)` }}
+          />
+        ) : null}
+        {card.timeLeft !== null ? (
+          <div
+            className="absolute -top-0.75 h-3 w-px -translate-x-1/2 bg-mk-fg/70"
+            style={{ left: `clamp(0.5px, ${card.timeLeft}%, calc(100% - 0.5px))` }}
+          />
+        ) : null}
+      </div>
+      <div className="flex items-center justify-between gap-2 text-mk-11 text-mk-muted">
+        <span>{reset}</span>
+        {card.pace ? (
+          <span className={card.pace === "ahead" ? "text-mk-amber" : undefined}>
+            {m(PACE_LABEL[card.pace])}
+          </span>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function SessionTotals({
   environmentId,
   session: { revision, ...input },
 }: {
@@ -30,76 +186,20 @@ export function ThreadDetailsSessionUsage({
   useEffect(() => {
     if (revision > 0) refresh();
   }, [revision, refresh]);
-  if (!data) return null;
-
-  const { totals } = data;
-  const inputTokens =
-    totals.uncachedInputTokens + totals.cachedInputTokens + totals.cacheCreationTokens;
-  const share = (tokens: number) => (inputTokens > 0 ? (tokens * 100) / inputTokens : 0);
-  const tokens = (value: number) =>
-    value >= 1_000_000
-      ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value / 1_000_000)}M`
-      : formatMockTokens(value, locale);
-  const count = new Intl.NumberFormat(locale);
-  const peak = Math.max(1, ...data.turnContextTokens);
-  const tiles = [
-    [gt({ context: "tokens sent to the model" })`Input`, tokens(inputTokens)],
-    [gt({ context: "tokens the model wrote" })`Output`, tokens(totals.outputTokens)],
-    [gt({ context: "number of turns" })`Turns`, count.format(data.turns)],
-    [gt`Tool calls`, count.format(data.toolCalls)],
-  ];
-
+  if (!data) return <span />;
   return (
-    <MockBlock title={gt`Session usage`}>
-      <div className="grid grid-cols-2 gap-2">
-        {tiles.map(([label, value]) => (
-          <div key={label} className="flex flex-col gap-1 rounded-mk-10 bg-mk-chip p-2.5">
-            <span className="text-mk-muted">{label}</span>
-            <span className="font-mk-mono text-mk-17 font-medium">{value}</span>
-          </div>
-        ))}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <div className="flex justify-between">
-          <span className="text-mk-muted">{gt`Cache hit rate`}</span>
-          <span className="font-mk-mono text-mk-green">
-            {Math.round(share(totals.cachedInputTokens))}%
-          </span>
-        </div>
-        <div className="flex h-1.5 overflow-hidden rounded-full bg-mk-track" aria-hidden>
-          <div className="bg-mk-green" style={{ width: `${share(totals.cachedInputTokens)}%` }} />
-          <div className="bg-mk-amber" style={{ width: `${share(totals.cacheCreationTokens)}%` }} />
-        </div>
-      </div>
-      <div className="flex h-10 items-end gap-0.75" aria-hidden>
-        {data.turnContextTokens.map((turn, index) => (
-          <div
-            // Bars have no identity beyond their position.
-            // oxlint-disable-next-line react/no-array-index-key
-            key={index}
-            className={cn(
-              "flex-1 rounded-mk-2",
-              index === data.turnContextTokens.length - 1 ? "bg-mk-accent" : "bg-mk-off",
-            )}
-            style={{ height: `${(turn * 100) / peak}%` }}
-          />
-        ))}
-      </div>
-      <div className="flex justify-between">
-        <span className="text-mk-muted">
-          {gt`Est. cost`}{" "}
-          <span className="font-mk-mono text-mk-fg">
-            {new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(
-              data.costUsd,
-            )}
-            {/* Some models have no known price, so the total is a floor. */}
-            {data.unpricedRecords > 0 ? "+" : ""}
-          </span>
-        </span>
-        <Link to="/usage" className="text-mk-accent">
-          {gt`Open usage →`}
-        </Link>
-      </div>
-    </MockBlock>
+    <span className="min-w-0 truncate text-mk-muted">
+      {gt`Est. cost`}{" "}
+      <span className="font-mk-mono text-mk-fg">
+        {new Intl.NumberFormat(locale, { style: "currency", currency: "USD" }).format(data.costUsd)}
+        {/* Some models have no known price, so the total is a floor. */}
+        {data.unpricedRecords > 0 ? "+" : ""}
+      </span>
+      {" · "}
+      {gt`Turns`}{" "}
+      <span className="font-mk-mono text-mk-fg">
+        {new Intl.NumberFormat(locale).format(data.turns)}
+      </span>
+    </span>
   );
 }
