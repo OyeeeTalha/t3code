@@ -198,3 +198,22 @@ export class UsageReadError extends Schema.TaggedError<UsageReadError>()("UsageR
     return `Usage read failed (${this.reason}): ${this.detail}`;
   }
 }
+
+/** One Claude session's totals, read from its own transcripts. */
+export const UsageSessionInput = Schema.Struct({
+  providerInstanceId: ProviderInstanceId,
+  // The pattern keeps a session id from naming a path outside the transcript folder.
+  sessionId: TrimmedNonEmptyString.check(Schema.isPattern(/^[A-Za-z0-9_-]+$/)),
+});
+export type UsageSessionInput = typeof UsageSessionInput.Type;
+
+export const UsageSession = Schema.Struct({
+  totals: UsageTokenTotals,
+  costUsd: Schema.Number,
+  unpricedRecords: NonNegativeInt,
+  turns: NonNegativeInt,
+  toolCalls: NonNegativeInt,
+  /** Context sent by the last request of each recent turn, oldest first. */
+  turnContextTokens: Schema.Array(NonNegativeInt),
+});
+export type UsageSession = typeof UsageSession.Type;

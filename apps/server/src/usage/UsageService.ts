@@ -9,6 +9,8 @@ import {
   type UsageAccessRequest,
   USAGE_CONTRACT_VERSION,
   type ServerSettings as ServerSettingsValue,
+  type UsageSession,
+  type UsageSessionInput,
   type UsageProviderKind,
   type UsageSource,
   type UsagePricing,
@@ -48,6 +50,7 @@ import type {
   UsageRecord,
 } from "@t3tools/provider-core/server/usage";
 import { grokUsageFormat } from "./grokTranscriptUsage.ts";
+import { summarizeClaudeSession } from "./sessionUsage.ts";
 import {
   canonicalModelFilter,
   makeUsageDayFormatter,
@@ -59,6 +62,7 @@ import {
 } from "./usageAggregation.ts";
 import {
   createOverrideRateTable,
+  priceUsage,
   isUnlistedModel,
   parseRateTable,
   type RateTable,
@@ -302,6 +306,8 @@ export class UsageService extends Context.Service<
   UsageService,
   {
     readonly readSummary: (input: UsageSummaryInput) => Effect.Effect<UsageSummary, UsageReadError>;
+    /** Null when the instance has no usage access or the session has no transcript. */
+    readonly readSession: (input: UsageSessionInput) => Effect.Effect<UsageSession | null>;
     readonly refreshRates: Effect.Effect<UsagePricing>;
   }
 >()("t3/usage/UsageService") {}
@@ -2388,7 +2394,45 @@ export const make = Effect.gen(function* () {
     return summary;
   });
 
-  return { readSummary, refreshRates, awaitPersisted } as const;
+  const readSession = Effect.fn("UsageService.readSession")(function* (input: UsageSessionInput) {
+    const settings = yield* readSettings.pipe(Effect.orElseSucceed(() => null));
+    if (settings === null) return null;
+    const read = (file: string) =>
+      fileSystem.readFileString(file).pipe(Effect.orElseSucceed(() => ""));
+    const list = (dir: string) =>
+      fileSystem.readDirectory(dir).pipe(Effect.orElseSucceed((): Array<string> => []));
+    for (const { driver, reader } of transcriptReaders) {
+      if (reader.provider !== "claude") continue;
+      for (const instance of yield* usageInstances(driver, settings)) {
+        if (instance.instanceId !== input.providerInstanceId) continue;
+        const directories = yield* reader
+          .directories(instance, { awaitRefresh: false })
+          .pipe(Effect.provideContext(readerContext));
+        for (const { dir } of directories) {
+          for (const project of yield* list(dir)) {
+            const base = path.join(dir, project, input.sessionId);
+            // shortcut: rereads whole transcripts each call; cache by mtime if long sessions lag.
+            const main = yield* read(`${base}.jsonl`);
+            if (main === "") continue;
+            const subagentDir = path.join(base, "subagents");
+            const subagents = yield* Effect.forEach(
+              (yield* list(subagentDir)).filter((name) => name.endsWith(".jsonl")),
+              (name) => read(path.join(subagentDir, name)),
+            );
+            yield* ensureRates(false);
+            const overrides = createOverrideRateTable(settings.usagePriceOverrides);
+            return summarizeClaudeSession(main, subagents, (record) => {
+              const priced = priceUsage(rates, record, overrides);
+              return priced.costSource === "unpriced" ? null : priced.costUsd;
+            });
+          }
+        }
+      }
+    }
+    return null;
+  });
+
+  return { readSummary, readSession, refreshRates, awaitPersisted } as const;
 });
 
 const encodeRevisionPayload = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
