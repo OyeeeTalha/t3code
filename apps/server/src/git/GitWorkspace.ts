@@ -17,6 +17,8 @@ import * as Schema from "effect/Schema";
 
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
+import * as GitConflicts from "./GitConflicts.ts";
+import { agentFromTrailers, repositoryName } from "./gitWorkspaceText.ts";
 import { withGitCheckoutLease } from "../workspace/workspaceLease.ts";
 
 const MAX_PATCH_BYTES = 200_000;
@@ -31,7 +33,6 @@ const DIFF_FLAGS = [
   "--src-prefix=a/",
   "--dst-prefix=b/",
 ];
-const AGENT_NAME = /claude|codex|anthropic|openai|copilot|cursor/i;
 const FIELD = "\x1f";
 const RECORD = "\x1e";
 
@@ -47,17 +48,6 @@ const run = Effect.fnUntraced(function* (
 });
 
 const lines = (text: string) => text.split("\n").filter((line) => line !== "");
-
-/** `owner/name` from a remote URL in either its https or scp-like spelling. */
-export function repositoryName(remoteUrl: string): string | null {
-  const match = /[/:]([^/:]+\/[^/]+?)(?:\.git)?\/?$/.exec(remoteUrl.trim());
-  return match?.[1] ?? null;
-}
-
-export function agentFromTrailers(trailers: string): string | null {
-  const agent = trailers.split("\x1d").find((trailer) => AGENT_NAME.test(trailer));
-  return agent ? agent.replace(/\s*<[^>]*>\s*$/, "").trim() : null;
-}
 
 const parseTrack = (track: string) => ({
   ahead: Number(/ahead (\d+)/.exec(track)?.[1] ?? 0),
@@ -411,6 +401,12 @@ export const rewritesCheckout = (action: GitWorkspaceActionInput["action"]) =>
   action.kind === "checkout" ||
   action.kind === "cherryPick" ||
   action.kind === "revert" ||
+  action.kind === "resolveFile" ||
+  action.kind === "takeSide" ||
+  action.kind === "reopenFile" ||
+  action.kind === "continue" ||
+  action.kind === "abort" ||
+  action.kind === "mergePull" ||
   (action.kind === "applyPatch" && action.target === "discard");
 
 const performAction = Effect.fnUntraced(function* (
@@ -420,6 +416,14 @@ const performAction = Effect.fnUntraced(function* (
   const write = (args: ReadonlyArray<string>) =>
     run(`GitWorkspace.${action.kind}`, cwd, args, { timeoutMs: 120_000 });
   switch (action.kind) {
+    case "resolveFile":
+    case "takeSide":
+    case "reopenFile":
+    case "continue":
+    case "abort":
+    case "mergePull":
+      yield* GitConflicts.runConflictAction(root, action);
+      return;
     case "fetch":
       yield* write(["fetch", "--all", "--prune"]);
       return;

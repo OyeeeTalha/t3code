@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { useClientSettings } from "../../hooks/useSettings";
 import { AppRouteModal, AppRouteModalClose } from "../AppRouteModal";
 import { GitChangesScreen } from "./GitChangesScreen";
+import { GitConflictsScreen } from "./GitConflictsScreen";
 import { GitHistoryScreen } from "./GitHistoryScreen";
 import { enabledGitScreens, type GitTab } from "./gitScreens";
 import type { GitScreenProps } from "./GitHeader";
@@ -13,6 +14,7 @@ import type { GitScreenProps } from "./GitHeader";
 const SCREENS: Record<GitTab, (props: GitScreenProps) => ReactNode> = {
   history: GitHistoryScreen,
   changes: GitChangesScreen,
+  conflicts: GitConflictsScreen,
 };
 
 export function GitWorkspacePage() {

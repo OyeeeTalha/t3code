@@ -22,6 +22,11 @@ const FEATURES: ReadonlyArray<{ key: BooleanSetting; title: string; description:
     description: msg("Stage files and hunks, then commit with a written message."),
   },
   {
+    key: "gitConflicts",
+    title: msg("Merge conflicts"),
+    description: msg("Choose a side for each conflict, then continue or abort."),
+  },
+  {
     key: "usageDashboard",
     title: msg("New usage page"),
     description: msg("Summary cards, daily tokens, cache efficiency and top threads."),

@@ -34,6 +34,13 @@
   --mk-gutter: #a1a1aa;
   --mk-accent-fg: #c2410c;
   --mk-accent-line: #fed7aa;
+  --mk-mine-fg: #7c2d12;
+  --mk-theirs-fg: #0c4a6e;
+  --mk-mine-line: #fdba74;
+  --mk-theirs-line: #bae6fd;
+  --mk-abort-fg: #b91c1c;
+  --mk-abort-line: #fecaca;
+  --mk-open-line: #fde68a;
 }
 
 .dark {
@@ -71,6 +78,13 @@
   --mk-gutter: #55555c;
   --mk-accent-fg: #f2a07f;
   --mk-accent-line: #3a2a22;
+  --mk-mine-fg: #fde2d4;
+  --mk-theirs-fg: #d6f1fd;
+  --mk-mine-line: #5a3a2c;
+  --mk-theirs-line: #234253;
+  --mk-abort-fg: #fca5a5;
+  --mk-abort-line: #4a2626;
+  --mk-open-line: #3d3720;
 }
 
 @theme inline {
@@ -110,6 +124,13 @@
   --color-mk-gutter: var(--mk-gutter);
   --color-mk-accent-fg: var(--mk-accent-fg);
   --color-mk-accent-line: var(--mk-accent-line);
+  --color-mk-mine-fg: var(--mk-mine-fg);
+  --color-mk-theirs-fg: var(--mk-theirs-fg);
+  --color-mk-mine-line: var(--mk-mine-line);
+  --color-mk-theirs-line: var(--mk-theirs-line);
+  --color-mk-abort-fg: var(--mk-abort-fg);
+  --color-mk-abort-line: var(--mk-abort-line);
+  --color-mk-open-line: var(--mk-open-line);
 
   --font-mk: "Inter Variable", Inter, system-ui, sans-serif;
   --font-mk-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;

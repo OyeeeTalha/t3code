@@ -38,6 +38,16 @@ export function createGitWorkspaceEnvironmentAtoms<R, E>(
       tag: WS_METHODS.gitWorkspaceFileDiff,
       staleTimeMs: 2_000,
     }),
+    conflicts: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-workspace:conflicts",
+      tag: WS_METHODS.gitWorkspaceConflicts,
+      staleTimeMs: 2_000,
+    }),
+    conflictFile: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-workspace:conflict-file",
+      tag: WS_METHODS.gitWorkspaceConflictFile,
+      staleTimeMs: 2_000,
+    }),
     suggestCommit: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:git-workspace:suggest-commit",
       tag: WS_METHODS.gitWorkspaceSuggestCommit,

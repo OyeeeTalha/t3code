@@ -98,6 +98,9 @@ export const GitWorkspaceCommit = Schema.Struct({
 });
 export type GitWorkspaceCommit = typeof GitWorkspaceCommit.Type;
 
+export const GitWorkspaceConflictSide = Schema.Literals(["mine", "theirs"]);
+export type GitWorkspaceConflictSide = typeof GitWorkspaceConflictSide.Type;
+
 export const GitWorkspaceAction = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("fetch") }),
   Schema.Struct({ kind: Schema.Literal("checkout"), sha: Sha }),
@@ -118,6 +121,24 @@ export const GitWorkspaceAction = Schema.Union([
     amend: Schema.Boolean,
     signoff: Schema.Boolean,
   }),
+  /** Writes the merged text and stages it, unless the file no longer reads `expected`. */
+  Schema.Struct({
+    kind: Schema.Literal("resolveFile"),
+    path: RepositoryPath,
+    expected: Schema.String,
+    content: Schema.String,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("takeSide"),
+    path: RepositoryPath,
+    side: GitWorkspaceConflictSide,
+  }),
+  /** Puts a resolved file back into conflict. */
+  Schema.Struct({ kind: Schema.Literal("reopenFile"), path: RepositoryPath }),
+  Schema.Struct({ kind: Schema.Literal("continue") }),
+  Schema.Struct({ kind: Schema.Literal("abort") }),
+  /** A pull that merges, for a branch a fast-forward pull cannot update. */
+  Schema.Struct({ kind: Schema.Literal("mergePull") }),
 ]);
 export type GitWorkspaceAction = typeof GitWorkspaceAction.Type;
 
@@ -201,3 +222,49 @@ export const GitWorkspaceCommitMessage = Schema.Struct({
   body: Schema.String,
 });
 export type GitWorkspaceCommitMessage = typeof GitWorkspaceCommitMessage.Type;
+
+export const GitWorkspaceOperation = Schema.Literals(["merge", "rebase", "cherry-pick", "revert"]);
+export type GitWorkspaceOperation = typeof GitWorkspaceOperation.Type;
+
+export const GitWorkspaceConflicts = Schema.Struct({
+  repository: Schema.String,
+  /** Null when files conflict outside an operation, such as after a stash. */
+  operation: Schema.NullOr(GitWorkspaceOperation),
+  source: Schema.String,
+  target: Schema.String,
+  /** True while Git's two sides are the other way round from yours and theirs. */
+  swapped: Schema.Boolean,
+  files: Schema.Array(
+    Schema.Struct({
+      path: Schema.String,
+      resolved: Schema.Boolean,
+      conflicts: NonNegativeInt,
+    }),
+  ),
+  /** Files the operation merged without help. */
+  clean: NonNegativeInt,
+});
+export type GitWorkspaceConflicts = typeof GitWorkspaceConflicts.Type;
+
+export const GitWorkspaceConflictFileInput = Schema.Struct({
+  ...GitWorkspaceCwdFields,
+  path: RepositoryPath,
+});
+export type GitWorkspaceConflictFileInput = typeof GitWorkspaceConflictFileInput.Type;
+
+const GitWorkspaceSideCommit = Schema.NullOr(
+  Schema.Struct({
+    sha: Schema.String,
+    author: Schema.String,
+    mine: Schema.Boolean,
+    agent: Schema.NullOr(Schema.String),
+  }),
+);
+
+export const GitWorkspaceConflictFile = Schema.Struct({
+  /** The working file with Git's markers. Null when it cannot be merged as text. */
+  content: Schema.NullOr(Schema.String),
+  mine: GitWorkspaceSideCommit,
+  theirs: GitWorkspaceSideCommit,
+});
+export type GitWorkspaceConflictFile = typeof GitWorkspaceConflictFile.Type;

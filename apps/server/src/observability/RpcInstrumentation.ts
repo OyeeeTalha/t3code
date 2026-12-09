@@ -257,6 +257,8 @@ const RPC_AGGREGATES = {
   [WS_METHODS.gitWorkspaceRun]: "git",
   [WS_METHODS.gitWorkspaceChecks]: "git",
   [WS_METHODS.gitWorkspaceChanges]: "git",
+  [WS_METHODS.gitWorkspaceConflicts]: "git",
+  [WS_METHODS.gitWorkspaceConflictFile]: "git",
   [WS_METHODS.gitWorkspaceFileDiff]: "git",
   [WS_METHODS.gitWorkspaceSuggestCommit]: "git",
   [WS_METHODS.reviewGetDiffFileContents]: "review",

@@ -270,6 +270,7 @@ import * as WorkspacePaths from "./workspace/WorkspacePaths.ts";
 import * as VcsStatusBroadcaster from "./vcs/VcsStatusBroadcaster.ts";
 import * as VcsProvisioningService from "./vcs/VcsProvisioningService.ts";
 import * as GitWorkflowService from "./git/GitWorkflowService.ts";
+import * as GitConflicts from "./git/GitConflicts.ts";
 import * as GitWorkspace from "./git/GitWorkspace.ts";
 import { assertCheckoutIdle } from "./git/sharedCheckoutGuard.ts";
 import { refreshPushedPullRequests } from "./git/refreshPushedPullRequests.ts";
@@ -4336,6 +4337,10 @@ export const layerWsRpc = (
         [WS_METHODS.gitWorkspaceFileDiff]: (input) => inGitWorkspace(GitWorkspace.fileDiff(input)),
         [WS_METHODS.gitWorkspaceSuggestCommit]: (input) =>
           gitWorkflow.suggestStagedCommitMessage(input),
+        [WS_METHODS.gitWorkspaceConflicts]: (input) =>
+          inGitWorkspace(GitConflicts.conflicts(input)),
+        [WS_METHODS.gitWorkspaceConflictFile]: (input) =>
+          inGitWorkspace(GitConflicts.conflictFile(input)),
         [WS_METHODS.gitWorkspaceRun]: (input) =>
           // Only actions that move HEAD or rewrite files can pull work out from under an agent.
           (GitWorkspace.rewritesCheckout(input.action)
