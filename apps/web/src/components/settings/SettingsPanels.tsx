@@ -120,6 +120,7 @@ import {
   rememberEnabledProjectGroupingMode,
   syncAutoSettleDaysField,
 } from "./SettingsPanels.logic";
+import { ForkFeatureSettings } from "./ForkFeatureSettings";
 import {
   SETTINGS_PICKER_TRIGGER_CLASSNAME,
   SettingResetButton,
@@ -1158,6 +1159,8 @@ export function GeneralSettingsPanel() {
           />
         ) : null}
       </SettingsSection>
+
+      <ForkFeatureSettings />
 
       <SettingsSection id="display" title={gt`Display`}>
         <SettingsRow
