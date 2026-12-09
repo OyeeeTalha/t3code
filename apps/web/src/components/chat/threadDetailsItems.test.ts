@@ -21,10 +21,10 @@ describe("thread details items", () => {
       legacy: false,
       items: { usage: true, retired: false, gitActions: false },
       usage: true,
-      context: false,
+      context: true,
       gitActions: false,
     },
-  ])("resolves Usage and Context from overrides and the retired Labs flag: %o", (row) => {
+  ])("resolves Usage from overrides and the retired Labs flag, with Context on: %o", (row) => {
     const visibility = resolveThreadDetailsVisibility({
       threadDetailsItems: row.items,
       threadDetailsUsageEnabled: row.legacy,
