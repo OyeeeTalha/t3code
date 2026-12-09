@@ -28,9 +28,9 @@ export interface ClaudeSessionRef extends UsageSessionInput {
 
 interface LimitCard {
   readonly kind: "session" | "weekly";
-  readonly left: number;
-  /** Share of the window still ahead, for the pace marker. */
-  readonly timeLeft: number | null;
+  readonly used: number;
+  /** Share of the window already gone, for the pace marker. */
+  readonly elapsed: number | null;
   readonly pace: LimitPace | null;
   readonly resetsAt: string | null;
   readonly resetsInMs: number | null;
@@ -54,8 +54,8 @@ function limitCards(usage: ThreadDetailsUsageInput, now: number): LimitCard[] {
       return [
         {
           kind,
-          left: window.remainingPercent,
-          timeLeft: window.paceRemainingPercent,
+          used: 100 - window.remainingPercent,
+          elapsed: window.paceRemainingPercent === null ? null : 100 - window.paceRemainingPercent,
           pace: window.pace,
           resetsAt: next?.member.window.resetsAt ?? null,
           resetsInMs: next ? next.at - now : null,
@@ -65,11 +65,12 @@ function limitCards(usage: ThreadDetailsUsageInput, now: number): LimitCard[] {
     const window = resolved.limits.windows.find((entry) => entry.kind === kind);
     if (!window) return [];
     const resetsAt = window.resetsAt ? Date.parse(window.resetsAt) : Number.NaN;
+    const timeLeft = paceRemainingPercent(window, now);
     return [
       {
         kind,
-        left: remainingPercent(window),
-        timeLeft: paceRemainingPercent(window, now),
+        used: 100 - remainingPercent(window),
+        elapsed: timeLeft === null ? null : 100 - timeLeft,
         pace: paceOf(window, now),
         resetsAt: window.resetsAt && resetsAt > now ? window.resetsAt : null,
         resetsInMs: window.resetsAt && resetsAt > now ? resetsAt - now : null,
@@ -116,7 +117,7 @@ function LimitGauge({ card, now }: { readonly card: LimitCard; readonly now: num
   const gt = useGT();
   const m = useMessages();
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
-  const tone = limitTone(card.left);
+  const tone = limitTone(100 - card.used);
   const reset =
     card.resetsAt !== null && card.resetsInMs !== null
       ? gt`Resets in ${{ duration: formatDuration(card.resetsInMs, m) }} · ${{ time: formatUpcomingTimestamp(card.resetsAt, timestampFormat, now, undefined, m) }}`
@@ -137,24 +138,24 @@ function LimitGauge({ card, now }: { readonly card: LimitCard; readonly now: num
             tone === "error" ? "text-mk-red" : tone === "warning" ? "text-mk-amber" : "text-mk-fg",
           )}
         >
-          {card.left}%{" "}
-          <span className="font-mk text-mk-11 font-normal text-mk-muted">{gt`left`}</span>
+          {card.used}%{" "}
+          <span className="font-mk text-mk-11 font-normal text-mk-muted">{gt`used`}</span>
         </span>
       </div>
       <div className="relative h-1.5 rounded-full bg-mk-track" aria-hidden>
-        {card.left > 0 ? (
+        {card.used > 0 ? (
           <div
             className={cn(
               "absolute inset-y-0 left-0 rounded-full",
               tone === "error" ? "bg-mk-red" : tone === "warning" ? "bg-mk-amber" : "bg-mk-accent",
             )}
-            style={{ width: `max(${card.left}%, 6px)` }}
+            style={{ width: `max(${card.used}%, 6px)` }}
           />
         ) : null}
-        {card.timeLeft !== null ? (
+        {card.elapsed !== null ? (
           <div
             className="absolute -top-0.75 h-3 w-px -translate-x-1/2 bg-mk-fg/70"
-            style={{ left: `clamp(0.5px, ${card.timeLeft}%, calc(100% - 0.5px))` }}
+            style={{ left: `clamp(0.5px, ${card.elapsed}%, calc(100% - 0.5px))` }}
           />
         ) : null}
       </div>
