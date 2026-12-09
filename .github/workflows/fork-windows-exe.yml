@@ -38,6 +38,13 @@ jobs:
       - name: Build installer
         run: vp run dist:desktop:win:x64
 
+      - name: List packaged files
+        if: failure()
+        shell: bash
+        run: |
+          find release -type f -not -path '*/node_modules/*' | head -300
+          find release -type f | wc -l
+
       - name: Publish release
         shell: bash
         env:
