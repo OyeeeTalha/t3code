@@ -44,7 +44,7 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          d=$(find "$RUNNER_TEMP" -type d -name win-unpacked | head -1)
+          d=$(find "$(cygpath "$TEMP")" -type d -name win-unpacked | head -1)
           echo "dir: $d"
           find "$d" -type f | wc -l
           find "$d" -type f | sed "s|^$d/||" | head -200
