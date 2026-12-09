@@ -48,6 +48,19 @@ export function createGitWorkspaceEnvironmentAtoms<R, E>(
       tag: WS_METHODS.gitWorkspaceConflictFile,
       staleTimeMs: 2_000,
     }),
+    prDraft: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:git-workspace:pr-draft",
+      tag: WS_METHODS.gitWorkspacePrDraft,
+      staleTimeMs: 10_000,
+    }),
+    writePr: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:git-workspace:write-pr",
+      tag: WS_METHODS.gitWorkspaceWritePr,
+    }),
+    createPr: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:git-workspace:create-pr",
+      tag: WS_METHODS.gitWorkspaceCreatePr,
+    }),
     suggestCommit: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:git-workspace:suggest-commit",
       tag: WS_METHODS.gitWorkspaceSuggestCommit,

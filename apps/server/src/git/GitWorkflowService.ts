@@ -29,6 +29,8 @@ import {
   type VcsStatusRemoteResult,
   type VcsStatusResult,
   type GitWorkspaceCommitMessage,
+  type GitWorkspacePrContent,
+  type GitWorkspaceWritePrInput,
   type GitWorkspaceSuggestCommitInput,
 } from "@t3tools/contracts";
 
@@ -84,6 +86,10 @@ export class GitWorkflowService extends Context.Service<
       input: GitRunStackedActionInput,
       options?: GitManager.GitRunStackedActionOptions,
     ) => Effect.Effect<GitRunStackedActionResult, GitManagerServiceError>;
+    readonly writePullRequestContent: (
+      input: GitWorkspaceWritePrInput,
+    ) => Effect.Effect<GitWorkspacePrContent, GitManagerServiceError>;
+    readonly createPullRequest: GitManager.GitManager["Service"]["createPullRequest"];
     readonly suggestStagedCommitMessage: (
       input: GitWorkspaceSuggestCommitInput,
     ) => Effect.Effect<GitWorkspaceCommitMessage, GitManagerServiceError>;
@@ -456,6 +462,17 @@ export const make = Effect.gen(function* () {
             gitManager.runStackedAction(input, options),
           ),
         ),
+      );
+    }),
+    writePullRequestContent: routeGitManager(
+      "GitWorkflowService.writePullRequestContent",
+      gitManager.writePullRequestContent,
+    ),
+    createPullRequest: Effect.fn("GitWorkflowService.createPullRequest")(function* (input) {
+      const handle = yield* ensureGit("GitWorkflowService.createPullRequest", input.cwd);
+      return yield* withCheckoutLease(
+        handle.repository.rootPath,
+        gitManager.createPullRequest(input),
       );
     }),
     suggestStagedCommitMessage: routeGitManager(

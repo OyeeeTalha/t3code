@@ -6,6 +6,7 @@ export const GIT_SCREENS = [
   { tab: "history", setting: "gitHistory", label: msg("History") },
   { tab: "changes", setting: "gitChanges", label: msg("Changes") },
   { tab: "conflicts", setting: "gitConflicts", label: msg("Conflicts") },
+  { tab: "newPr", setting: "gitCreatePr", label: msg("New PR") },
 ] as const satisfies ReadonlyArray<{
   tab: string;
   setting: keyof ClientSettings;

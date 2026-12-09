@@ -1,6 +1,12 @@
 import * as Schema from "effect/Schema";
 
-import { NonNegativeInt, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  NonNegativeInt,
+  PositiveInt,
+  ProjectId,
+  ThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 
 /** The fork's Git workspace screens. Every call names the checkout it reads or changes. */
 
@@ -268,3 +274,88 @@ export const GitWorkspaceConflictFile = Schema.Struct({
   theirs: GitWorkspaceSideCommit,
 });
 export type GitWorkspaceConflictFile = typeof GitWorkspaceConflictFile.Type;
+
+export const GitWorkspacePrDraftInput = Schema.Struct({
+  ...GitWorkspaceCwdFields,
+  /** A branch name on the remote. Omit for the repository's default branch. */
+  base: Schema.optional(TrimmedNonEmptyString),
+});
+export type GitWorkspacePrDraftInput = typeof GitWorkspacePrDraftInput.Type;
+
+export const GitWorkspacePrDraft = Schema.Struct({
+  repository: Schema.String,
+  branch: Schema.NullOr(Schema.String),
+  base: Schema.String,
+  bases: Schema.Array(Schema.String),
+  commits: Schema.Array(Schema.Struct({ sha: Schema.String, subject: Schema.String })),
+  files: NonNegativeInt,
+  additions: NonNegativeInt,
+  deletions: NonNegativeInt,
+  agents: Schema.Array(Schema.String),
+  /** Null when Git could not try the merge. */
+  canMerge: Schema.NullOr(Schema.Boolean),
+  hasTemplate: Schema.Boolean,
+  /** Empty off GitHub or without a signed-in `gh`. */
+  reviewers: Schema.Array(Schema.String),
+  labels: Schema.Array(Schema.Struct({ name: Schema.String, color: Schema.String })),
+});
+export type GitWorkspacePrDraft = typeof GitWorkspacePrDraft.Type;
+
+export const GitWorkspacePrSection = Schema.Literals([
+  "summary",
+  "changes",
+  "testing",
+  "screenshots",
+  "risks",
+  "rollout",
+  "checklist",
+]);
+export type GitWorkspacePrSection = typeof GitWorkspacePrSection.Type;
+
+export const GitWorkspaceWritePrInput = Schema.Struct({
+  ...GitWorkspaceCwdFields,
+  base: TrimmedNonEmptyString,
+  threadId: Schema.optional(ThreadId),
+  sections: Schema.Array(GitWorkspacePrSection).check(Schema.isNonEmpty()),
+  length: Schema.Literals(["short", "normal", "detailed"]),
+  useCommits: Schema.Boolean,
+  useDiff: Schema.Boolean,
+  useTemplate: Schema.Boolean,
+  /** An issue the description should close. */
+  issue: Schema.optional(PositiveInt),
+  /** Edit the description already written instead of writing a new one. */
+  revise: Schema.optional(
+    Schema.Struct({
+      title: Schema.String,
+      body: Schema.String.check(Schema.isMaxLength(15_000)),
+      request: TrimmedNonEmptyString.check(Schema.isMaxLength(1_000)),
+    }),
+  ),
+});
+export type GitWorkspaceWritePrInput = typeof GitWorkspaceWritePrInput.Type;
+
+export const GitWorkspacePrContent = Schema.Struct({ title: Schema.String, body: Schema.String });
+export type GitWorkspacePrContent = typeof GitWorkspacePrContent.Type;
+
+export const GitWorkspaceCreatePrInput = Schema.Struct({
+  ...GitWorkspaceCwdFields,
+  projectId: ProjectId,
+  base: TrimmedNonEmptyString,
+  title: TrimmedNonEmptyString,
+  body: Schema.String,
+  draft: Schema.Boolean,
+  labels: Schema.Array(TrimmedNonEmptyString),
+  reviewers: Schema.Array(
+    TrimmedNonEmptyString.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9-]*$/)),
+  ),
+});
+export type GitWorkspaceCreatePrInput = typeof GitWorkspaceCreatePrInput.Type;
+
+export const GitWorkspaceCreatedPr = Schema.Struct({
+  url: Schema.NullOr(Schema.String),
+  number: Schema.NullOr(PositiveInt),
+  existing: Schema.Boolean,
+  /** What was asked for and could not be done; the pull request is open anyway. */
+  missed: Schema.Array(Schema.Literals(["draft", "labels", "reviewers"])),
+});
+export type GitWorkspaceCreatedPr = typeof GitWorkspaceCreatedPr.Type;

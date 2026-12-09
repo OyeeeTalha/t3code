@@ -203,6 +203,12 @@ import {
   GitWorkspaceActionInput,
   GitWorkspaceChecks,
   GitWorkspaceChanges,
+  GitWorkspacePrDraft,
+  GitWorkspacePrDraftInput,
+  GitWorkspaceWritePrInput,
+  GitWorkspacePrContent,
+  GitWorkspaceCreatePrInput,
+  GitWorkspaceCreatedPr,
   GitWorkspaceConflicts,
   GitWorkspaceConflictFile,
   GitWorkspaceConflictFileInput,
@@ -614,6 +620,9 @@ export const WS_METHODS = {
   gitWorkspaceCommit: "gitWorkspace.commit",
   gitWorkspaceChecks: "gitWorkspace.checks",
   gitWorkspaceRun: "gitWorkspace.run",
+  gitWorkspacePrDraft: "gitWorkspace.prDraft",
+  gitWorkspaceWritePr: "gitWorkspace.writePr",
+  gitWorkspaceCreatePr: "gitWorkspace.createPr",
   gitWorkspaceConflicts: "gitWorkspace.conflicts",
   gitWorkspaceConflictFile: "gitWorkspace.conflictFile",
   gitWorkspaceChanges: "gitWorkspace.changes",
@@ -2204,6 +2213,24 @@ const WsGitWorkspaceConflictFileRpc = Rpc.make(WS_METHODS.gitWorkspaceConflictFi
   error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
 });
 
+const WsGitWorkspacePrDraftRpc = Rpc.make(WS_METHODS.gitWorkspacePrDraft, {
+  payload: GitWorkspacePrDraftInput,
+  success: GitWorkspacePrDraft,
+  error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
+});
+
+const WsGitWorkspaceWritePrRpc = Rpc.make(WS_METHODS.gitWorkspaceWritePr, {
+  payload: GitWorkspaceWritePrInput,
+  success: GitWorkspacePrContent,
+  error: Schema.Union([GitManagerServiceError, EnvironmentAuthorizationError]),
+});
+
+const WsGitWorkspaceCreatePrRpc = Rpc.make(WS_METHODS.gitWorkspaceCreatePr, {
+  payload: GitWorkspaceCreatePrInput,
+  success: GitWorkspaceCreatedPr,
+  error: Schema.Union([GitManagerServiceError, EnvironmentAuthorizationError]),
+});
+
 const WsGitWorkspaceRunRpc = Rpc.make(WS_METHODS.gitWorkspaceRun, {
   payload: GitWorkspaceActionInput,
   error: Schema.Union([GitCommandError, EnvironmentAuthorizationError]),
@@ -2996,6 +3023,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsGitWorkspaceCommitRpc,
   WsGitWorkspaceChecksRpc,
   WsGitWorkspaceRunRpc,
+  WsGitWorkspacePrDraftRpc,
+  WsGitWorkspaceWritePrRpc,
+  WsGitWorkspaceCreatePrRpc,
   WsGitWorkspaceConflictsRpc,
   WsGitWorkspaceConflictFileRpc,
   WsGitWorkspaceChangesRpc,

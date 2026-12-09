@@ -6,8 +6,11 @@ import {
   type GitWorkspaceCheck,
   type GitWorkspaceChecksInput,
   type GitWorkspaceCommitInput,
+  type GitWorkspaceCreatePrInput,
+  GitManagerError,
   type GitWorkspaceInput,
   type GitWorkspaceLogInput,
+  type GitWorkspacePrDraftInput,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -18,6 +21,7 @@ import * as Schema from "effect/Schema";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
 import * as GitConflicts from "./GitConflicts.ts";
+import * as GitWorkflowService from "./GitWorkflowService.ts";
 import { agentFromTrailers, repositoryName } from "./gitWorkspaceText.ts";
 import { withGitCheckoutLease } from "../workspace/workspaceLease.ts";
 
@@ -525,6 +529,170 @@ const decodeChecks = Schema.decodeUnknownOption(
     }),
   ),
 );
+
+const gh = Effect.fnUntraced(function* (cwd: string, args: ReadonlyArray<string>) {
+  const vcs = yield* VcsProcess.VcsProcess;
+  // GitHub extras are optional: without a signed-in `gh` the screen still works.
+  return yield* vcs
+    .run({ operation: "GitWorkspace.gh", command: "gh", cwd, args, timeoutMs: 20_000 })
+    .pipe(
+      Effect.map((output) => output.stdout),
+      Effect.orElseSucceed(() => ""),
+    );
+});
+
+export const prDraft = Effect.fn("GitWorkspace.prDraft")(function* ({
+  cwd,
+  base: requested,
+}: GitWorkspacePrDraftInput) {
+  const read = (args: ReadonlyArray<string>) =>
+    run("GitWorkspace.prDraft", cwd, args, {
+      allowNonZeroExit: true,
+      maxOutputBytes: MAX_LIST_BYTES,
+      appendTruncationMarker: true,
+    }).pipe(Effect.map((output) => output.trim()));
+  const [branch, remote, remoteHead, remoteBranches] = yield* Effect.all(
+    [
+      read(["symbolic-ref", "--quiet", "--short", "HEAD"]),
+      read(["remote", "get-url", "origin"]),
+      read(["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]),
+      read(["for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin"]),
+    ],
+    { concurrency: "unbounded" },
+  );
+  const bases = lines(remoteBranches).filter((name) => name !== "HEAD" && name !== branch);
+  const base =
+    requested ??
+    (remoteHead.replace(/^origin\//, "") ||
+      (bases.includes("master") && !bases.includes("main") ? "master" : "main"));
+  const baseRef = bases.includes(base) ? `origin/${base}` : base;
+  const git = yield* GitVcsDriver.GitVcsDriver;
+  const [log, numstat, merge, tree] = yield* Effect.all(
+    [
+      read([
+        "log",
+        "--max-count=250",
+        `--format=%H${FIELD}%s${FIELD}%(trailers:key=Co-authored-by,valueonly,separator=%x1d)`,
+        `${baseRef}..HEAD`,
+        "--",
+      ]),
+      read(["diff", "--numstat", "--no-renames", `${baseRef}...HEAD`, "--"]),
+      git.execute({
+        operation: "GitWorkspace.prDraft",
+        cwd,
+        args: ["merge-tree", "--write-tree", "--no-messages", baseRef, "HEAD"],
+        allowNonZeroExit: true,
+      }),
+      read(["ls-tree", "-r", "--name-only", baseRef]),
+    ],
+    { concurrency: "unbounded" },
+  );
+  const commits = lines(log).map((line) => {
+    const [sha = "", subject = "", trailers = ""] = line.split(FIELD);
+    return { sha, subject, agent: agentFromTrailers(trailers) };
+  });
+  const stats = lines(numstat).map((line) => line.split("\t"));
+  const repository = repositoryName(remote);
+  const [assignees, labels] =
+    repository && remote.includes("github.com")
+      ? yield* Effect.all(
+          [
+            gh(cwd, ["api", `repos/${repository}/assignees?per_page=100`, "--jq", ".[].login"]),
+            gh(cwd, [
+              "api",
+              `repos/${repository}/labels?per_page=100`,
+              "--jq",
+              ".[] | [.name, .color] | @tsv",
+            ]),
+          ],
+          { concurrency: 2 },
+        )
+      : ["", ""];
+  return {
+    repository: repository ?? "",
+    branch: branch || null,
+    base,
+    bases,
+    commits: commits.map(({ sha, subject }) => ({ sha, subject })),
+    files: stats.length,
+    additions: stats.reduce((sum, [added]) => sum + (Number(added) || 0), 0),
+    deletions: stats.reduce((sum, [, removed]) => sum + (Number(removed) || 0), 0),
+    agents: [...new Set(commits.flatMap((commit) => commit.agent ?? []))],
+    canMerge: merge.exitCode === 0 ? true : merge.exitCode === 1 ? false : null,
+    hasTemplate: /(^|\/)pull_request_template(\.md|\/)/im.test(tree),
+    reviewers: lines(assignees),
+    labels: lines(labels).map((line) => {
+      const [name = "", color = ""] = line.split("\t");
+      return { name, color };
+    }),
+  };
+});
+
+/** True when GitHub took the request. */
+const requestReviewers = Effect.fn("GitWorkspace.requestReviewers")(function* (
+  cwd: string,
+  url: string,
+  reviewers: ReadonlyArray<string>,
+) {
+  const vcs = yield* VcsProcess.VcsProcess;
+  return yield* vcs
+    .run({
+      operation: "GitWorkspace.requestReviewers",
+      command: "gh",
+      cwd,
+      args: ["pr", "edit", url, "--add-reviewer", reviewers.join(",")],
+      timeoutMs: 30_000,
+    })
+    .pipe(
+      Effect.as(true),
+      Effect.orElseSucceed(() => false),
+    );
+});
+
+export const createPullRequest = Effect.fn("GitWorkspace.createPullRequest")(function* (
+  input: GitWorkspaceCreatePrInput,
+) {
+  const workflow = yield* GitWorkflowService.GitWorkflowService;
+  const created = yield* workflow
+    .createPullRequest({
+      cwd: input.cwd,
+      projectId: input.projectId,
+      title: input.title,
+      body: input.body,
+      baseBranch: input.base,
+      draft: input.draft,
+      ...(input.labels.length > 0 ? { labels: input.labels } : {}),
+    })
+    .pipe(
+      Effect.catchTags({
+        // Only raised for callers that ask for approved hooks, which this one does not.
+        GitPushHooksUnapprovedError: (error) => Effect.die(error),
+        GitPullRequestNotOpenedError: (error) =>
+          Effect.fail(
+            new GitManagerError({
+              operation: "createPullRequest",
+              cwd: input.cwd,
+              detail: `${error.message} ${error.cause.message}`,
+              cause: error,
+            }),
+          ),
+      }),
+    );
+  const reviewed =
+    input.reviewers.length === 0 ||
+    (created.url !== undefined &&
+      (yield* requestReviewers(input.cwd, created.url, input.reviewers)));
+  return {
+    url: created.url ?? null,
+    number: created.number ?? null,
+    existing: created.status === "opened_existing",
+    missed: [
+      ...(created.notDrafted === undefined ? [] : ["draft" as const]),
+      ...(created.labelsAdded === false ? ["labels" as const] : []),
+      ...(reviewed ? [] : ["reviewers" as const]),
+    ],
+  };
+});
 
 export const checks = Effect.fn("GitWorkspace.checks")(function* ({
   cwd,

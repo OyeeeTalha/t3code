@@ -41,6 +41,7 @@
   --mk-abort-fg: #b91c1c;
   --mk-abort-line: #fecaca;
   --mk-open-line: #fde68a;
+  --mk-aside: #fbfaff;
 }
 
 .dark {
@@ -85,6 +86,7 @@
   --mk-abort-fg: #fca5a5;
   --mk-abort-line: #4a2626;
   --mk-open-line: #3d3720;
+  --mk-aside: #121115;
 }
 
 @theme inline {
@@ -131,6 +133,7 @@
   --color-mk-abort-fg: var(--mk-abort-fg);
   --color-mk-abort-line: var(--mk-abort-line);
   --color-mk-open-line: var(--mk-open-line);
+  --color-mk-aside: var(--mk-aside);
 
   --font-mk: "Inter Variable", Inter, system-ui, sans-serif;
   --font-mk-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
@@ -166,4 +169,22 @@
   --radius-mk-10: 10px;
   --radius-mk-12: 12px;
   --radius-mk-14: 14px;
+}
+
+/* The pull request preview, in the design's own type rather than the chat's. */
+.mk-markdown .chat-markdown {
+  color: var(--mk-fg-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.mk-markdown .chat-markdown h2 {
+  margin: 12px 0 2px;
+  border-bottom: 1px solid var(--mk-line);
+  padding-bottom: 4px;
+  color: var(--mk-fg);
+  font-size: 15px;
+  font-weight: 600;
+}
+.mk-markdown .chat-markdown > :first-child {
+  margin-top: 0;
 }

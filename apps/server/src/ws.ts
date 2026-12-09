@@ -4341,6 +4341,13 @@ export const layerWsRpc = (
           inGitWorkspace(GitConflicts.conflicts(input)),
         [WS_METHODS.gitWorkspaceConflictFile]: (input) =>
           inGitWorkspace(GitConflicts.conflictFile(input)),
+        [WS_METHODS.gitWorkspacePrDraft]: (input) => inGitWorkspace(GitWorkspace.prDraft(input)),
+        [WS_METHODS.gitWorkspaceWritePr]: (input) => gitWorkflow.writePullRequestContent(input),
+        [WS_METHODS.gitWorkspaceCreatePr]: (input) =>
+          inGitWorkspace(GitWorkspace.createPullRequest(input)).pipe(
+            Effect.provideService(GitWorkflowService.GitWorkflowService, gitWorkflow),
+            Effect.ensuring(refreshGitStatus(input.cwd).pipe(Effect.ignore({ log: true }))),
+          ),
         [WS_METHODS.gitWorkspaceRun]: (input) =>
           // Only actions that move HEAD or rewrite files can pull work out from under an agent.
           (GitWorkspace.rewritesCheckout(input.action)

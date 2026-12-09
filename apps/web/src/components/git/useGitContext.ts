@@ -17,6 +17,7 @@ export function useGitContext(environmentId: EnvironmentId, cwd: string) {
   );
   return {
     threads,
+    project,
     /** Opens a new thread on this checkout with the request typed in, ready to send. */
     askInThread: project
       ? (prompt: string) =>

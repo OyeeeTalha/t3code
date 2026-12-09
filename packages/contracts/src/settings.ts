@@ -583,6 +583,7 @@ export const ClientSettingsSchema = Schema.Struct({
   gitHistory: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   gitChanges: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   gitConflicts: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  gitCreatePr: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   // Sparse show/hide overrides for thread details card items. Missing ids use the client's
   // default, so new items appear for everyone and unknown ids survive a downgrade.
   threadDetailsItems: Schema.Record(Schema.String, Schema.Boolean).pipe(
@@ -2512,6 +2513,7 @@ export const ClientSettingsPatch = Schema.Struct({
   gitHistory: Schema.optionalKey(Schema.Boolean),
   gitChanges: Schema.optionalKey(Schema.Boolean),
   gitConflicts: Schema.optionalKey(Schema.Boolean),
+  gitCreatePr: Schema.optionalKey(Schema.Boolean),
   threadDetailsItems: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
   threadDetailsOrder: Schema.optionalKey(Schema.Array(Schema.String)),
   sidebarRowLayout: Schema.optionalKey(Schema.Record(Schema.String, Schema.Array(Schema.String))),

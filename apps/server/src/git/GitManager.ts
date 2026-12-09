@@ -30,7 +30,9 @@ import {
   GitResolvePullRequestResult,
   GitRunStackedActionInput,
   GitWorkspaceCommitMessage,
+  GitWorkspacePrContent,
   GitWorkspaceSuggestCommitInput,
+  GitWorkspaceWritePrInput,
   GitRunStackedActionResult,
   GitStackedAction,
   VcsStatusInput,
@@ -269,6 +271,10 @@ export class GitManager extends Context.Service<
       input: GitRunStackedActionInput,
       options?: GitRunStackedActionOptions,
     ) => Effect.Effect<GitRunStackedActionResult, GitManagerServiceError>;
+    /** Writes a title and body for `base..HEAD`, without pushing or opening anything. */
+    readonly writePullRequestContent: (
+      input: GitWorkspaceWritePrInput,
+    ) => Effect.Effect<GitWorkspacePrContent, GitManagerServiceError>;
     /** Words a commit message for what is staged, without staging or committing anything. */
     readonly suggestStagedCommitMessage: (
       input: GitWorkspaceSuggestCommitInput,
@@ -775,6 +781,31 @@ function isCommitAction(
   action: GitStackedAction,
 ): action is "commit" | "commit_push" | "commit_push_pr" {
   return action === "commit" || action === "commit_push" || action === "commit_push_pr";
+}
+
+const PR_LENGTHS = {
+  short: "Keep each section to one or two lines.",
+  normal: "Keep each section brief.",
+  detailed: "Explain each section fully, including why.",
+} as const;
+
+function pullRequestInstructions(input: GitWorkspaceWritePrInput): string {
+  const headings = input.sections.map(
+    (section) => `## ${section[0]!.toUpperCase()}${section.slice(1)}`,
+  );
+  return [
+    `Write the body with exactly these headings, in this order: ${headings.join(", ")}.`,
+    PR_LENGTHS[input.length],
+    ...(input.issue ? [`Say that the change closes #${input.issue}.`] : []),
+    ...(input.revise
+      ? [
+          `Edit the existing description below instead of starting over. Requested edit: ${input.revise.request}`,
+          "A requested edit wins over the heading list. Keep everything it does not ask to change.",
+          `Existing title: ${input.revise.title}`,
+          `Existing body:\n${input.revise.body}`,
+        ]
+      : []),
+  ].join("\n");
 }
 
 function formatCommitMessage(subject: string, body: string): string {
@@ -2854,6 +2885,42 @@ export const make = Effect.gen(function* () {
           }),
       ),
     );
+  });
+
+  const writePullRequestContent: GitManager["Service"]["writePullRequestContent"] = Effect.fn(
+    "GitManager.writePullRequestContent",
+  )(function* (input) {
+    const { cwd } = input;
+    const settings = yield* textGenerationSettingsFor("writePullRequestContent", {
+      cwd,
+      threadId: input.threadId,
+    });
+    const provider = yield* sourceControlProvider(cwd);
+    const baseRangeRef = yield* resolveBaseRangeRef(cwd, input.base);
+    const range = yield* gitCore.readRangeContext(cwd, baseRangeRef);
+    const template =
+      input.useTemplate && provider.readChangeRequestTemplate
+        ? Option.getOrUndefined(
+            yield* provider.readChangeRequestTemplate({ cwd, treeish: baseRangeRef }),
+          )
+        : undefined;
+    const { history: threadContext, producedBy } = yield* readThreadContext(input.threadId);
+    return yield* textGeneration.generatePrContent({
+      cwd,
+      baseBranch: input.base,
+      headBranch: (yield* gitCore.readCurrentBranch(cwd)) ?? "HEAD",
+      commitSummary: input.useCommits ? limitContext(range.commitSummary, 20_000) : "",
+      diffSummary: input.useDiff ? limitContext(range.diffSummary, 20_000) : "",
+      diffPatch: input.useDiff ? limitContext(range.diffPatch, 60_000) : "",
+      ...(template ? { changeRequestTemplate: template } : {}),
+      ...(threadContext ? { threadContext } : {}),
+      producedBy,
+      policy: customTextGenerationPolicy({
+        changeRequestInstructions: pullRequestInstructions(input),
+      }),
+      modelSelection: settings.modelSelection,
+      projectId: settings.projectId,
+    });
   });
 
   const suggestStagedCommitMessage: GitManager["Service"]["suggestStagedCommitMessage"] = Effect.fn(
@@ -5007,6 +5074,7 @@ export const make = Effect.gen(function* () {
     runStackedAction,
     createPullRequest,
     suggestStagedCommitMessage,
+    writePullRequestContent,
     subscribePullRequestStateChanges: PubSub.subscribe(pullRequestStateChanges).pipe(
       Effect.map((subscription) => Stream.fromSubscription(subscription)),
     ),
