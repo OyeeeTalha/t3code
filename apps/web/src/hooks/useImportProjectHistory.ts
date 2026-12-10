@@ -12,7 +12,12 @@ export function useImportProjectHistory() {
   const gt = useGT();
   const importThreads = useAtomCommand(agentSessionImport, { reportFailure: false });
   const rescan = useAtomQueryRunner(agentSessionScan, { refresh: true, reportFailure: false });
-  return async (environmentId: EnvironmentId, projectId: ProjectId) => {
+  return async (
+    environmentId: EnvironmentId,
+    projectId: ProjectId,
+    /** Set when the user asked for the import, so finding nothing still gets an answer. */
+    { announceNone = false } = {},
+  ) => {
     // The server imports from its last scan, which can predate the newest sessions.
     await rescan({ environmentId, input: {} });
     const result = await importThreads({ environmentId, input: { projectId } });
@@ -23,6 +28,9 @@ export function useImportProjectHistory() {
       return;
     }
     const { importedCount, skippedCount } = result.value;
+    if (announceNone && importedCount === 0 && skippedCount === 0) {
+      toastManager.add({ type: "success", title: gt`No new chats to import` });
+    }
     if (importedCount > 0) {
       toastManager.add({
         type: "success",

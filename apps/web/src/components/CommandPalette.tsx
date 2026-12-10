@@ -2056,6 +2056,19 @@ function OpenCommandPaletteDialog(props: {
         });
       },
     });
+    actionItems.push({
+      kind: "action",
+      value: "action:import-chat-history",
+      searchTerms: ["import", "chat", "history", "claude", "codex", "sessions"],
+      title: gt`Import chat history`,
+      description: contextualProjectGroup.displayName,
+      icon: <FolderIcon className={ITEM_ICON_CLASS} />,
+      run: async () => {
+        for (const member of contextualProjectGroup.memberProjects) {
+          void importProjectHistory(member.environmentId, member.id, { announceNone: true });
+        }
+      },
+    });
   }
 
   const rootGroups = buildRootGroups({ actionItems, recentThreadItems }, messages);

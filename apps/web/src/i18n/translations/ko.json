@@ -22268,5 +22268,7 @@
   "30062a907bfafc47": "Rebase instead of merge",
   "2901aa6f3cbbe856": "Could not delete the remote branch",
   "1499142ea86a5946": "Delete…",
-  "d417b8f60c9795f2": "Could not delete the branch"
+  "d417b8f60c9795f2": "Could not delete the branch",
+  "44016c3e1849087a": "Import chat history",
+  "6cf5b9dbed4c9ccb": "No new chats to import"
 }
