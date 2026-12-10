@@ -55,7 +55,7 @@ export function GitBranchDiff({
                     type="button"
                     aria-pressed={file.path === (picked ?? data.path)}
                     onClick={() => setPicked(file.path)}
-                    className="min-w-0 flex-1 cursor-pointer truncate text-left font-mk-mono text-mk-12"
+                    className="min-w-0 flex-1 cursor-pointer break-all text-left font-mk-mono text-mk-12"
                   >
                     {name}
                   </button>

@@ -6,7 +6,6 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { ChevronDownIcon, FolderIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -19,7 +18,9 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { type DiffHunk, type DiffLine, parseHunks, splitRows } from "./diffHunks";
 import { confirmGitAction, reportGitResult } from "./gitActions";
-import { GitHeader, type GitScreenProps } from "./GitHeader";
+import { FileTree } from "./FileTree";
+import type { GitScreenProps } from "./gitScreens";
+import { useGitRefresh } from "./gitVersion";
 
 const SUMMARY_LIMIT = 72;
 
@@ -36,20 +37,6 @@ const LINE_TONE = {
   "+": "bg-mk-green/9 text-mk-add",
   "-": "bg-mk-red/9 text-mk-del",
 } as const;
-
-/** Files under their directory, in path order. */
-function treeRows(changes: ReadonlyArray<GitWorkspaceChange>) {
-  let last = "";
-  return [...changes]
-    .sort((left, right) => left.path.localeCompare(right.path))
-    .map((change) => {
-      const slash = change.path.lastIndexOf("/");
-      const directory = change.path.slice(0, Math.max(slash, 0));
-      const showDirectory = directory !== "" && directory !== last;
-      last = directory;
-      return { change, directory, showDirectory, name: change.path.slice(slash + 1) };
-    });
-}
 
 export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
   const gt = useGT();
@@ -103,12 +90,13 @@ export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
     stagedDiff.refresh();
     unstagedDiff.refresh();
   };
+  const bump = useGitRefresh(refresh);
   const disabled = !canWrite || busy;
   const run = async (title: string, action: GitWorkspaceAction) => {
     setBusy(true);
     const done = reportGitResult(await runAction({ environmentId, input: { cwd, action } }), title);
     setBusy(false);
-    refresh();
+    bump();
     return done;
   };
   const stage = (files: ReadonlyArray<string>) => {
@@ -190,7 +178,7 @@ export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
         gt`Committed, but could not push`,
       );
       setBusy(false);
-      refresh();
+      bump();
     }
   };
 
@@ -216,28 +204,15 @@ export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
           {isStaged ? "−" : "+"}
         </button>
       </div>
-      {treeRows(files).map(({ change, directory, showDirectory, name }) => (
-        <div key={change.path}>
-          {showDirectory ? (
-            <div className="flex h-7 items-center gap-1.5 pl-1">
-              <ChevronDownIcon aria-hidden className="size-3 text-mk-grip" />
-              <FolderIcon aria-hidden className="size-3.25 text-mk-muted" />
-              <span className="min-w-0 flex-1 truncate font-mk-mono text-mk-12 text-mk-muted">
-                {directory}
-              </span>
-            </div>
-          ) : null}
-          <div
-            className={cn(
-              "flex h-7 items-center gap-1.5 rounded-mk-7 pr-1",
-              directory === "" ? "pl-1" : "pl-5.5",
-              change.path === selected && "bg-mk-selected",
-            )}
-          >
+      <FileTree
+        files={files}
+        selected={selected ?? undefined}
+        renderFile={(change, name) => (
+          <>
             <button
               type="button"
               onClick={() => setPicked(change.path)}
-              className="flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.75 text-left"
+              className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.75 text-left"
             >
               <span
                 className={cn(
@@ -249,7 +224,7 @@ export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
               </span>
               <span
                 className={cn(
-                  "min-w-0 flex-1 truncate font-mk-mono text-mk-12",
+                  "min-w-0 flex-1 font-mk-mono text-mk-12 break-words",
                   change.status === "D" && "line-through",
                 )}
               >
@@ -273,9 +248,9 @@ export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
                 {isStaged ? "−" : "+"}
               </button>
             )}
-          </div>
-        </div>
-      ))}
+          </>
+        )}
+      />
     </div>
   );
 
@@ -287,30 +262,19 @@ export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
 
   return (
     <>
-      <GitHeader
-        environmentId={environmentId}
-        cwd={cwd}
-        tab="changes"
-        repository={changes.data?.repository ?? ""}
-      >
-        <span className="ml-auto rounded-mk-6 border border-mk-accent px-2.25 py-0.75 font-mk-mono text-mk-12 text-mk-accent">
-          {changes.data ? (changes.data.branch ?? gt`detached`) : ""}
-        </span>
-      </GitHeader>
-
-      <div className="flex min-h-0 flex-1 flex-wrap overflow-y-auto">
+      <div className="flex min-h-0 flex-1 max-md:flex-col max-md:overflow-y-auto">
         <nav
           aria-label={gt`Changed files`}
-          className="flex min-w-0 grow basis-72.5 flex-col gap-3.5 border-r border-mk-rule p-3"
+          className="flex w-80 shrink-0 flex-col gap-3.5 overflow-y-auto border-r border-mk-rule p-2.5 max-md:w-full max-md:overflow-visible"
         >
           {changes.error ? <p className="text-mk-red">{changes.error}</p> : null}
           {section(gt`Staged`, true, staged)}
           {section(gt`Changes`, false, unstaged)}
         </nav>
 
-        <main className="flex min-w-0 grow-999 basis-140 flex-col">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col max-md:shrink-0">
           {selected === null ? (
-            <p className="p-4 text-mk-muted">
+            <p className="flex-1 p-4 text-mk-muted">
               {changes.isPending ? gt`Loading changes` : gt`Nothing to commit.`}
             </p>
           ) : (
@@ -351,7 +315,7 @@ export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
                   </button>
                 )}
               </div>
-              <div className="flex flex-col gap-3 overflow-x-auto px-4 pt-3 pb-6">
+              <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 pt-3 pb-6 max-md:flex-none">
                 {truncated ? (
                   <p className="text-mk-muted">
                     {gt`This diff is too large to stage by hunk. Stage the whole file.`}
@@ -405,131 +369,103 @@ export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
               </div>
             </>
           )}
-        </main>
-
-        <aside
-          aria-label={gt`Commit`}
-          className="flex min-w-0 grow basis-82.5 flex-col gap-3 border-l border-mk-rule p-4"
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="text-mk-14 font-semibold">{gt`Commit`}</h2>
-            <span
-              className={cn(
-                "font-mk-mono text-mk-11",
-                summary.length > SUMMARY_LIMIT ? "text-mk-red" : "text-mk-muted",
-              )}
-            >
-              {summary.length}/{SUMMARY_LIMIT}
-            </span>
-          </div>
-          <label className="flex flex-col gap-1.25">
-            <span className="text-mk-11 text-mk-muted">{gt`Summary`}</span>
-            <input
-              type="text"
-              value={summary}
-              onChange={(event) => setSummary(event.target.value)}
-              placeholder={gt`What changed`}
-              className="h-9 rounded-mk-9 border border-mk-line-2 bg-mk-bg px-2.5 text-mk-13 text-mk-fg outline-none focus-visible:border-mk-accent"
-            />
-          </label>
-          <label className="flex flex-col gap-1.25">
-            <span className="text-mk-11 text-mk-muted">{gt`Description`}</span>
+          <section
+            aria-label={gt`Commit`}
+            className="flex shrink-0 flex-col gap-2 border-t border-mk-rule p-3"
+          >
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={summary}
+                onChange={(event) => setSummary(event.target.value)}
+                aria-label={gt`Summary`}
+                placeholder={gt`What changed`}
+                className="h-8 min-w-0 flex-1 rounded-mk-8 border border-mk-line-2 bg-mk-bg px-2.5 text-mk-13 text-mk-fg outline-none focus-visible:border-mk-accent"
+              />
+              <span
+                className={cn(
+                  "font-mk-mono text-mk-11",
+                  summary.length > SUMMARY_LIMIT ? "text-mk-red" : "text-mk-muted",
+                )}
+              >
+                {summary.length}/{SUMMARY_LIMIT}
+              </span>
+            </div>
             <textarea
               value={body}
               onChange={(event) => setBody(event.target.value)}
-              rows={6}
-              placeholder={gt`Optional`}
-              className="resize-y rounded-mk-9 border border-mk-line-2 bg-mk-bg p-2.5 text-mk-12h leading-normal text-mk-fg outline-none focus-visible:border-mk-accent"
+              rows={2}
+              aria-label={gt`Description`}
+              placeholder={gt`Description`}
+              className="resize-y rounded-mk-8 border border-mk-line-2 bg-mk-bg p-2.5 text-mk-12h leading-normal text-mk-fg outline-none focus-visible:border-mk-accent"
             />
-          </label>
-          <div className="flex gap-0.5 rounded-mk-9 bg-mk-chip p-0.75">
-            {(["conventional", "plain", "detailed"] as const).map((value) => (
+            <div className="flex flex-wrap items-center gap-2">
               <button
-                key={value}
                 type="button"
-                aria-pressed={style === value}
-                disabled={writing}
-                onClick={() => {
-                  setStyle(value);
-                  if (wrote) void write(value);
-                }}
-                className={cn(
-                  "h-6.5 flex-1 cursor-pointer rounded-mk-7 text-mk-12",
-                  style === value ? "bg-mk-raised text-mk-fg" : "text-mk-muted",
-                )}
+                disabled={disabled || writing || staged.length === 0}
+                onClick={() => void write(style)}
+                className="h-8 cursor-pointer rounded-mk-8 border border-mk-purple-line bg-mk-purple/10 px-3 font-semibold text-mk-purple-fg disabled:cursor-default disabled:opacity-60"
               >
-                {styleLabel[value]}
+                ✦ {writing ? gt`Writing` : wrote ? gt`Rewrite with Claude` : gt`Write with Claude`}
               </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            disabled={disabled || writing || staged.length === 0}
-            onClick={() => void write(style)}
-            className="h-9.5 cursor-pointer rounded-mk-10 border border-mk-purple-line bg-mk-purple/10 font-semibold text-mk-purple-fg disabled:opacity-60"
-          >
-            ✦ {writing ? gt`Writing` : wrote ? gt`Rewrite with Claude` : gt`Write with Claude`}
-          </button>
-          <div className="flex flex-col gap-2 border-y border-mk-rule py-2.5">
-            <Option label={gt`Amend last commit`} on={amend} onToggle={toggleAmend} />
-            <Option label={gt`Sign off`} on={signoff} onToggle={() => setSignoff(!signoff)} />
-          </div>
-          <button
-            type="button"
-            disabled={!canCommit}
-            onClick={() => void commit(false)}
-            className="h-10 cursor-pointer rounded-mk-10 bg-mk-fg font-semibold text-mk-bg disabled:opacity-50"
-          >
-            {amend ? gt`Amend with ${staged.length} files` : gt`Commit ${staged.length} files`}
-          </button>
-          <button
-            type="button"
-            // An amended commit may need a force push, which this button never does.
-            disabled={!canCommit || amend}
-            onClick={() => void commit(true)}
-            className="h-9 cursor-pointer rounded-mk-10 border border-mk-line-2 text-mk-fg disabled:opacity-50"
-          >
-            {gt`Commit and push`}
-          </button>
-          {last ? (
-            <div className="flex items-center gap-2 text-mk-12 text-mk-muted">
-              <span className="font-mk-mono">{last.sha.slice(0, 7)}</span>
-              <span className="min-w-0 flex-1 truncate">{last.subject}</span>
-              <span>{formatRelativeTimeLabel(last.authoredAt).replace(/ ago$/, "")}</span>
+              <select
+                value={style}
+                disabled={writing}
+                aria-label={gt`Message style`}
+                onChange={(event) => {
+                  const next = event.target.value as GitWorkspaceCommitStyle;
+                  setStyle(next);
+                  if (wrote) void write(next);
+                }}
+                className="h-8 cursor-pointer rounded-mk-8 border border-mk-line-2 bg-mk-card px-1.5 text-mk-12"
+              >
+                {(["conventional", "plain", "detailed"] as const).map((value) => (
+                  <option key={value} value={value}>
+                    {styleLabel[value]}
+                  </option>
+                ))}
+              </select>
+              <label className="flex cursor-pointer items-center gap-1.5 text-mk-12">
+                <input type="checkbox" checked={amend} onChange={toggleAmend} />
+                {gt`Amend last commit`}
+              </label>
+              <label className="flex cursor-pointer items-center gap-1.5 text-mk-12">
+                <input type="checkbox" checked={signoff} onChange={() => setSignoff(!signoff)} />
+                {gt`Sign off`}
+              </label>
+              <div className="ml-auto flex gap-1.5">
+                <button
+                  type="button"
+                  // An amended commit may need a force push, which this button never does.
+                  disabled={!canCommit || amend}
+                  onClick={() => void commit(true)}
+                  className="h-8 cursor-pointer rounded-mk-8 border border-mk-line-2 px-3 text-mk-fg disabled:cursor-default disabled:opacity-50"
+                >
+                  {gt`Commit and push`}
+                </button>
+                <button
+                  type="button"
+                  disabled={!canCommit}
+                  onClick={() => void commit(false)}
+                  className="h-8 cursor-pointer rounded-mk-8 bg-mk-fg px-3 font-semibold text-mk-bg disabled:cursor-default disabled:opacity-50"
+                >
+                  {amend
+                    ? gt`Amend with ${staged.length} files`
+                    : gt`Commit ${staged.length} files`}
+                </button>
+              </div>
             </div>
-          ) : null}
-        </aside>
+            {last ? (
+              <div className="flex items-center gap-2 text-mk-12 text-mk-muted">
+                <span className="font-mk-mono">{last.sha.slice(0, 7)}</span>
+                <span className="min-w-0 flex-1 truncate">{last.subject}</span>
+                <span>{formatRelativeTimeLabel(last.authoredAt).replace(/ ago$/, "")}</span>
+              </div>
+            ) : null}
+          </section>
+        </main>
       </div>
     </>
-  );
-}
-
-function Option({
-  label,
-  on,
-  onToggle,
-}: {
-  readonly label: string;
-  readonly on: boolean;
-  readonly onToggle: () => void;
-}) {
-  return (
-    <div className="flex items-center justify-between">
-      <span>{label}</span>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label={label}
-        onClick={onToggle}
-        className={cn(
-          "flex h-5 w-8.5 cursor-pointer rounded-full p-0.5",
-          on ? "justify-end bg-mk-accent" : "justify-start bg-mk-off",
-        )}
-      >
-        <span className="size-4 rounded-full bg-white" />
-      </button>
-    </div>
   );
 }
 

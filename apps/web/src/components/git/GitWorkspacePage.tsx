@@ -10,8 +10,8 @@ import { GitConflictsScreen } from "./GitConflictsScreen";
 import { GitCreatePrScreen } from "./GitCreatePrScreen";
 import { GitHistoryScreen } from "./GitHistoryScreen";
 import { GitPullsScreen } from "./GitPullsScreen";
-import { enabledGitScreens, type GitTab } from "./gitScreens";
-import type { GitScreenProps } from "./GitHeader";
+import { enabledGitScreens, type GitScreenProps, type GitTab } from "./gitScreens";
+import { GitSidebar, GitToolbar } from "./GitShell";
 
 const SCREENS: Record<GitTab, (props: GitScreenProps) => ReactNode> = {
   history: GitHistoryScreen,
@@ -30,8 +30,16 @@ export function GitWorkspacePage() {
   return (
     <AppRouteModal label={gt`Git`}>
       <div className="flex min-h-0 flex-1 flex-col bg-mk-code font-mk text-mk-13 leading-[normal] text-mk-fg">
-        {Screen && env && cwd ? (
-          <Screen key={`${env}:${cwd}`} environmentId={env as EnvironmentId} cwd={cwd} />
+        {screen && Screen && env && cwd ? (
+          <div key={`${env}:${cwd}`} className="flex min-h-0 flex-1 flex-col">
+            <GitToolbar environmentId={env as EnvironmentId} cwd={cwd} />
+            <div className="flex min-h-0 flex-1 max-sm:flex-col">
+              <GitSidebar environmentId={env as EnvironmentId} cwd={cwd} tab={screen.tab} />
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <Screen environmentId={env as EnvironmentId} cwd={cwd} />
+              </div>
+            </div>
+          </div>
         ) : (
           <div className="flex items-center justify-between gap-3 p-5">
             <p className="text-mk-muted">

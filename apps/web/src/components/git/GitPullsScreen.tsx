@@ -30,7 +30,7 @@ import { splitPatch } from "./diffHunks";
 import { confirmGitAction, reportGitResult } from "./gitActions";
 import { FileTree } from "./FileTree";
 import { ReviewDiff } from "./ReviewDiff";
-import { GitHeader, type GitScreenProps } from "./GitHeader";
+import type { GitScreenProps } from "./gitScreens";
 import { useGitContext } from "./useGitContext";
 
 const AGENT_LOGIN = /claude|codex|copilot|cursor|devin|anthropic|openai/i;
@@ -93,12 +93,6 @@ export function GitPullsScreen({ environmentId, cwd }: GitScreenProps) {
 
   return (
     <>
-      <GitHeader
-        environmentId={environmentId}
-        cwd={cwd}
-        tab="pulls"
-        repository={overview.data?.repository ?? ""}
-      />
       <div className="flex min-h-0 flex-1 flex-wrap overflow-y-auto">
         <nav
           aria-label={gt`Pull requests`}
@@ -947,7 +941,7 @@ function Files({
                 type="button"
                 onClick={() => setPicked(file.path)}
                 className={cn(
-                  "min-w-0 flex-1 cursor-pointer truncate text-left font-mk-mono text-mk-11h",
+                  "min-w-0 flex-1 cursor-pointer break-all text-left font-mk-mono text-mk-11h",
                   isViewed(file.path) ? "text-mk-muted" : "text-mk-fg",
                 )}
               >

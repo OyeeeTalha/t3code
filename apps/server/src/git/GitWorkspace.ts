@@ -64,7 +64,7 @@ const parseTrack = (track: string) => ({
 export const overview = Effect.fn("GitWorkspace.overview")(function* ({ cwd }: GitWorkspaceInput) {
   const read = (args: ReadonlyArray<string>) => run("GitWorkspace.overview", cwd, args);
   const fs = yield* FileSystem.FileSystem;
-  const [root, remote, refs, worktreeList, stashList, tagList, status, fetchHead] =
+  const [root, remote, refs, remoteRefs, worktreeList, stashList, tagList, status, fetchHead] =
     yield* Effect.all(
       [
         read(["rev-parse", "--show-toplevel"]),
@@ -77,6 +77,14 @@ export const overview = Effect.fn("GitWorkspace.overview")(function* ({ cwd }: G
           "--sort=-committerdate",
           "--format=%(HEAD)%1f%(refname:short)%1f%(upstream:track,nobracket)%1f%(authorname)%1f%(contents:subject)",
           "refs/heads",
+        ]),
+        read([
+          "for-each-ref",
+          "--count=100",
+          "--sort=-committerdate",
+          // `origin/HEAD` is a pointer to another branch in this list, not a branch.
+          "--format=%(if)%(symref)%(then)%(else)%(refname:lstrip=2)%(end)",
+          "refs/remotes",
         ]),
         read(["worktree", "list", "--porcelain"]),
         read(["stash", "list", "--max-count=5", "--format=%gs%x1f%cI"]),
@@ -109,6 +117,8 @@ export const overview = Effect.fn("GitWorkspace.overview")(function* ({ cwd }: G
     fetchedAt: fetched ? DateTime.formatIso(DateTime.fromDateUnsafe(fetched)) : null,
     changedFiles: lines(status).length,
     branches,
+    remoteBranches: lines(remoteRefs),
+    conflicts: lines(status).filter((line) => /^(DD|AA|U.|.U) /.test(line)).length,
     worktrees: worktreeList
       .split("\n\n")
       .filter(Boolean)
@@ -414,6 +424,7 @@ export const rewritesCheckout = (action: GitWorkspaceActionInput["action"]) =>
   action.kind === "continue" ||
   action.kind === "abort" ||
   action.kind === "mergePull" ||
+  action.kind === "merge" ||
   (action.kind === "applyPatch" && action.target === "discard");
 
 const performAction = Effect.fnUntraced(function* (
@@ -434,6 +445,31 @@ const performAction = Effect.fnUntraced(function* (
     case "fetch":
       yield* write(["fetch", "--all", "--prune"]);
       return;
+    case "merge": {
+      const remoteRef = /^refs\/remotes\/([^/]+)\/(.+)$/.exec(action.ref);
+      if (remoteRef) yield* write(["fetch", "--end-of-options", remoteRef[1]!, remoteRef[2]!]);
+      yield* write(["merge", "--no-edit", "--end-of-options", action.ref]);
+      return;
+    }
+    case "updateBranch": {
+      const upstream = yield* write([
+        "for-each-ref",
+        "--format=%(upstream:remotename)%1f%(upstream:remoteref)",
+        `refs/heads/${action.name}`,
+      ]);
+      const [remote = "", remoteRef = ""] = upstream.trim().split(FIELD);
+      if (remote === "" || remoteRef === "") {
+        return yield* new GitCommandError({
+          operation: "GitWorkspace.updateBranch",
+          command: "git fetch",
+          cwd,
+          detail: `${action.name} does not track a remote branch.`,
+        });
+      }
+      // Without a leading `+`, git refuses anything but a fast-forward.
+      yield* write(["fetch", "--end-of-options", remote, `${remoteRef}:refs/heads/${action.name}`]);
+      return;
+    }
     case "checkout":
       yield* write(["checkout", "--detach", action.sha]);
       return;

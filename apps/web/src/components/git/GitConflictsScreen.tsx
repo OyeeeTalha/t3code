@@ -5,7 +5,7 @@ import {
   type GitWorkspaceConflicts,
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
-import { CheckIcon, FileIcon, FolderIcon } from "lucide-react";
+import { CheckIcon, FileIcon } from "lucide-react";
 import { useState } from "react";
 
 import { cn } from "../../lib/utils";
@@ -23,7 +23,9 @@ import {
   parseConflicts,
 } from "./conflictText";
 import { confirmGitAction, reportGitResult } from "./gitActions";
-import { GitHeader, type GitScreenProps } from "./GitHeader";
+import { FileTree } from "./FileTree";
+import type { GitScreenProps } from "./gitScreens";
+import { useGitRefresh } from "./gitVersion";
 import { useGitContext } from "./useGitContext";
 
 /** What has been decided about one file while this screen is open. */
@@ -86,6 +88,7 @@ export function GitConflictsScreen({ environmentId, cwd }: GitScreenProps) {
     detail.refresh();
     overview.refresh();
   };
+  const bump = useGitRefresh(refresh);
   const run = async (title: string, action: GitWorkspaceAction) => {
     setBusy(true);
     const worked = reportGitResult(
@@ -93,7 +96,7 @@ export function GitConflictsScreen({ environmentId, cwd }: GitScreenProps) {
       title,
     );
     setBusy(false);
-    refresh();
+    bump();
     return worked;
   };
 
@@ -144,14 +147,6 @@ export function GitConflictsScreen({ environmentId, cwd }: GitScreenProps) {
 
   return (
     <>
-      <GitHeader
-        environmentId={environmentId}
-        cwd={cwd}
-        tab="conflicts"
-        repository={data?.repository ?? ""}
-        badge={total > done ? <span className="text-mk-11 text-mk-red">{total - done}</span> : null}
-      />
-
       {conflicts.error ? <p className="p-5 text-mk-red">{conflicts.error}</p> : null}
       {idle ? (
         <div className="flex flex-col items-start gap-3 p-5">
@@ -229,7 +224,7 @@ export function GitConflictsScreen({ environmentId, cwd }: GitScreenProps) {
           </section>
 
           <div className="flex flex-wrap">
-            <FileTree
+            <ConflictedFiles
               files={progress}
               clean={data.clean}
               selected={selected?.path}
@@ -270,7 +265,7 @@ export function GitConflictsScreen({ environmentId, cwd }: GitScreenProps) {
   );
 }
 
-function FileTree({
+function ConflictedFiles({
   files,
   clean,
   selected,
@@ -284,7 +279,6 @@ function FileTree({
   readonly onPick: (path: string) => void;
 }) {
   const gt = useGT();
-  const directoryOf = (path: string) => path.slice(0, Math.max(path.lastIndexOf("/"), 0));
   return (
     <nav
       aria-label={gt`Conflicted files`}
@@ -293,50 +287,36 @@ function FileTree({
       <h2 className="mb-1.5 text-mk-11 font-medium tracking-wider text-mk-muted uppercase">
         {gt`Conflicted files`}
       </h2>
-      {files.map((file, index) => {
-        const slash = file.path.lastIndexOf("/");
-        const directory = directoryOf(file.path);
-        const showDirectory =
-          directory !== "" && directory !== directoryOf(files[index - 1]?.path ?? "");
-        const left = file.total - file.done;
-        return (
-          <div key={file.path}>
-            {showDirectory ? (
-              <div className="flex h-7.5 items-center gap-1.75 pl-1.5">
-                <FolderIcon aria-hidden className="size-3.25 text-mk-muted" />
-                <span className="min-w-0 flex-1 truncate font-mk-mono text-mk-12 text-mk-muted">
-                  {directory}
-                </span>
-              </div>
-            ) : null}
+      <FileTree
+        files={files}
+        selected={selected}
+        renderFile={(file, name) => {
+          const left = file.total - file.done;
+          return (
             <button
               type="button"
               onClick={() => onPick(file.path)}
-              className={cn(
-                "flex h-7.5 w-full cursor-pointer items-center gap-1.75 rounded-mk-7 pr-2 text-left",
-                directory === "" ? "pl-1.5" : "pl-6",
-                file.path === selected && "bg-mk-selected",
-              )}
+              className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.75 text-left"
             >
               <FileIcon
                 aria-hidden
-                className={cn("size-3.25", left ? "text-mk-yellow" : "text-mk-green")}
+                className={cn("size-3.25 shrink-0", left ? "text-mk-yellow" : "text-mk-green")}
               />
               <span
                 className={cn(
-                  "min-w-0 flex-1 truncate font-mk-mono text-mk-12",
+                  "min-w-0 flex-1 font-mk-mono text-mk-12 break-all",
                   !left && "text-mk-muted",
                 )}
               >
-                {file.path.slice(slash + 1)}
+                {name}
               </span>
               <span className={cn("text-mk-11", left ? "text-mk-yellow" : "text-mk-green")}>
                 {left ? gt`${left} left` : gt`done`}
               </span>
             </button>
-          </div>
-        );
-      })}
+          );
+        }}
+      />
       {clean > 0 ? (
         <div className="flex h-7.5 items-center gap-1.75 pl-1.5">
           <CheckIcon aria-hidden className="size-3.25 text-mk-green" />

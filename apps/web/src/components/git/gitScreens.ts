@@ -1,7 +1,12 @@
-import type { ClientSettings } from "@t3tools/contracts";
+import type { ClientSettings, EnvironmentId } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
-/** The workspace's tabs. Each has its own off switch under Settings > Fork features. */
+export interface GitScreenProps {
+  readonly environmentId: EnvironmentId;
+  readonly cwd: string;
+}
+
+/** The workspace's screens. Each has its own off switch under Settings > Fork features. */
 const GIT_SCREENS = [
   { tab: "history", setting: "gitHistory", label: msg("History") },
   { tab: "changes", setting: "gitChanges", label: msg("Changes") },

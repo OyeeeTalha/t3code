@@ -22964,7 +22964,6 @@
   "a31e6818fdad9a08": "Est. cost",
   "809ac43c0b7f0438": ["Outside T3 Code · ", ["id"]],
   "967b552c6060ba8c": "Open Git workspace",
-  "29a15894b386fa81": "Git sections",
   "cc61c0e08d01bcfe": "All",
   "24c7cd599693c357": "This branch",
   "78bc05766264f863": "Mine",
@@ -22980,7 +22979,6 @@
   "e7158ef8ef4eb40f": ["Push ", ["count"]],
   "7ab00e1f7ae180d8": ["Open PR #", ["number"]],
   "147ab8734b9f60af": "Agent worktrees",
-  "5462a5a7a897d017": "Stashes · Tags",
   "bcbe1a60867b2880": "Search commits",
   "72c22ee87dfad24c": "Search commits and files",
   "bdf75a0b937208d3": ["Uncommitted changes · ", ["count"], " files"],
@@ -23274,5 +23272,11 @@
   "fbeeba2228528131": "5-hour limit",
   "1ab673a0ed313801": "Weekly limit",
   "0a5c2d1a03876bbb": "Turns",
-  "ae9d00a284469a85": "used"
+  "ae9d00a284469a85": "used",
+  "486a35f7df5d3e8b": "Message style",
+  "cccea1a47bb9f4d9": ["Merge ", ["_gt_1"], " into ", ["_gt_2"], "?"],
+  "569fd52ffdfed9ab": ["Merge into ", ["_gt_1"]],
+  "cb3c1d8988a6caa2": "Remotes",
+  "d8a9e033532c9048": "Stashes",
+  "a9c744b211a180ea": "Tags"
 }

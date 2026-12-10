@@ -7,31 +7,28 @@ import {
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { BookIcon, ChevronDownIcon, SearchIcon } from "lucide-react";
-import { useDeferredValue, useEffect, useEffectEvent, useState } from "react";
+import { SearchIcon } from "lucide-react";
+import { useDeferredValue, useState } from "react";
 
-import { cn, randomUUID } from "../../lib/utils";
+import { cn } from "../../lib/utils";
 import { gitWorkspaceEnvironment } from "../../state/gitWorkspace";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
-import { useGitStackedAction, useVcsPullAction } from "../../state/sourceControlActions";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { vcsEnvironment } from "../../state/vcs";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
-import { Menu, MenuItem, MenuItemLabel, MenuPopup, MenuTrigger } from "../ui/menu";
 import { GitWipPanel } from "./GitWipPanel";
 import { layoutCommitGraph, type GraphRow } from "./commitGraph";
 import { DiffText } from "./DiffText";
 import { confirmGitAction, reportGitResult } from "./gitActions";
-import { GitHeader, type GitScreenProps } from "./GitHeader";
+import type { GitScreenProps } from "./gitScreens";
+import { useGitRefresh } from "./gitVersion";
 import { useGitContext } from "./useGitContext";
 
 const PAGE = 100;
 const WIP = "wip";
 const LANE_STROKE = ["stroke-mk-accent", "stroke-mk-blue", "stroke-mk-purple"];
 const LANE_FILL = ["fill-mk-accent", "fill-mk-blue", "fill-mk-purple"];
-const TOOL = "h-7.5 cursor-pointer rounded-mk-8 border border-mk-line-2 px-3 disabled:opacity-50";
 const SECTION_TITLE = "mb-1 text-mk-11 font-medium tracking-mk text-mk-muted uppercase";
 const FILTERS = ["all", "branch", "mine", "agents"] as const;
 
@@ -90,11 +87,6 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
       input: { cwd, limit, ...(term ? { search: term } : {}) },
     }),
   );
-  const status = useEnvironmentQuery(vcsEnvironment.status({ environmentId, input }));
-  // The pull request behind "Open PR" may have been opened after this was last read.
-  const refreshStatus = useEffectEvent(() => status.refresh());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refetches the pull request each time the screen opens
-  useEffect(() => refreshStatus(), []);
   const commits = log.data?.commits ?? [];
   const checks = useEnvironmentQuery(
     commits.length > 0
@@ -107,13 +99,7 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
   const checksBySha = new Map(checks.data?.commits.map((entry) => [entry.sha, entry.checks]));
   const canWrite = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const runAction = useAtomCommand(gitWorkspaceEnvironment.run, { reportFailure: false });
-  const switchRef = useAtomCommand(vcsEnvironment.switchRef, { reportFailure: false });
-  const pull = useVcsPullAction({ environmentId, cwd });
-  const push = useGitStackedAction({ environmentId, cwd });
   const [busy, setBusy] = useState(false);
-  const { threads } = useGitContext(environmentId, cwd);
-  const threadsOnBranch = (name: string) => threads.find((thread) => thread.branch === name);
-
   const branch = overview.data?.branch ?? null;
   const head = commits.find((commit) => commit.refs.includes("HEAD"));
   const changed = overview.data?.changedFiles ?? 0;
@@ -133,15 +119,12 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
     (filter === "mine" && commit.mine) ||
     (filter === "agents" && commit.agent !== null);
 
-  const refresh = () => {
-    overview.refresh();
-    log.refresh();
-  };
+  const bump = useGitRefresh(() => log.refresh());
   const act = async (title: string, work: () => Promise<Parameters<typeof reportGitResult>[0]>) => {
     setBusy(true);
     reportGitResult(await work(), title);
     setBusy(false);
-    refresh();
+    bump();
   };
   const filterLabel = {
     all: gt`All`,
@@ -149,164 +132,10 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
     mine: gt`Mine`,
     agents: gt`Agents`,
   };
-  const pr = status.data?.pr;
 
   return (
     <>
-      <GitHeader
-        environmentId={environmentId}
-        cwd={cwd}
-        tab="history"
-        repository={overview.data?.repository ?? ""}
-      >
-        <BookIcon aria-hidden className="order-first size-4 text-mk-muted" />
-        <Menu>
-          <MenuTrigger
-            disabled={!canWrite || busy}
-            render={
-              <button
-                type="button"
-                className="flex h-7.5 cursor-pointer items-center gap-1.5 rounded-mk-8 border border-mk-line-2 bg-mk-card px-2.5"
-              />
-            }
-          >
-            <span className="size-2 rounded-full bg-mk-accent" />
-            <span className="font-mk-mono text-mk-12">{branch ?? gt`detached`}</span>
-            <ChevronDownIcon className="size-3" />
-          </MenuTrigger>
-          <MenuPopup align="start">
-            {overview.data?.branches.map((entry) => (
-              <MenuItem
-                key={entry.name}
-                disabled={entry.current}
-                onClick={() =>
-                  void act(gt`Could not switch branch`, () =>
-                    switchRef({ environmentId, input: { cwd, refName: entry.name } }),
-                  )
-                }
-              >
-                <MenuItemLabel>{entry.name}</MenuItemLabel>
-              </MenuItem>
-            ))}
-          </MenuPopup>
-        </Menu>
-        <span className="font-mk-mono text-mk-12 text-mk-muted">
-          ↑{overview.data?.ahead ?? 0} ↓{overview.data?.behind ?? 0}
-          {overview.data?.fetchedAt
-            ? ` · ${gt`fetched ${{ time: formatRelativeTimeLabel(overview.data.fetchedAt) }}`}`
-            : ""}
-        </span>
-        <div className="ml-auto flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            disabled={!canWrite || busy}
-            className={TOOL}
-            onClick={() =>
-              void act(gt`Could not fetch`, () =>
-                runAction({ environmentId, input: { cwd, action: { kind: "fetch" } } }),
-              )
-            }
-          >
-            {gt`Fetch`}
-          </button>
-          <button
-            type="button"
-            disabled={!canWrite || busy || !overview.data?.behind}
-            className={TOOL}
-            onClick={() => void act(gt`Could not pull`, () => pull.run())}
-          >
-            {gt`Pull ${{ count: overview.data?.behind ?? 0 }}`}
-          </button>
-          <button
-            type="button"
-            disabled={!canWrite || busy || !overview.data?.ahead}
-            className="h-7.5 cursor-pointer rounded-mk-8 bg-mk-fg px-3 font-semibold text-mk-bg disabled:opacity-50"
-            onClick={async () => {
-              if (!(await confirmGitAction(gt`Push ${{ branch: branch ?? "HEAD" }}?`))) return;
-              void act(gt`Could not push`, () =>
-                push.run({ actionId: randomUUID(), action: "push" }),
-              );
-            }}
-          >
-            {gt`Push ${{ count: overview.data?.ahead ?? 0 }}`}
-          </button>
-          {pr ? (
-            <a
-              href={pr.url}
-              target="_blank"
-              rel="noreferrer"
-              className="flex h-7.5 items-center rounded-mk-8 bg-mk-accent px-3 font-semibold text-mk-on-accent"
-            >
-              {gt`Open PR #${{ number: String(pr.number) }}`}
-            </a>
-          ) : null}
-        </div>
-      </GitHeader>
-
       <div className="flex min-h-0 flex-1 max-lg:flex-col max-lg:overflow-y-auto">
-        <nav
-          aria-label={gt`Repository`}
-          className="flex w-[220px] shrink-0 flex-col gap-4.5 border-r border-mk-rule p-4 max-lg:w-full lg:overflow-y-auto"
-        >
-          <div className="flex flex-col gap-1">
-            <h2 className={SECTION_TITLE}>{gt`Branches`}</h2>
-            {overview.data?.branches.slice(0, 8).map((entry) => {
-              const owner = threadsOnBranch(entry.name);
-              return (
-                <div
-                  key={entry.name}
-                  className={cn(
-                    "flex flex-col gap-0.5 rounded-mk-8 px-2 py-1.75",
-                    entry.current && "bg-mk-selected",
-                  )}
-                >
-                  <div className="flex items-center gap-1.75">
-                    <span
-                      className={cn(
-                        "size-2 shrink-0 rounded-full",
-                        entry.current ? "bg-mk-accent" : owner ? "bg-mk-purple" : "bg-mk-muted",
-                      )}
-                    />
-                    <span className="min-w-0 flex-1 truncate font-mk-mono text-mk-12">
-                      {entry.name}
-                    </span>
-                    <span className="font-mk-mono text-mk-11 text-mk-muted">
-                      {[entry.ahead && `↑${entry.ahead}`, entry.behind && `↓${entry.behind}`]
-                        .filter(Boolean)
-                        .join(" ")}
-                    </span>
-                  </div>
-                  <span className="truncate pl-3.75 text-mk-11 text-mk-muted">
-                    {owner ? owner.title : `${entry.author} · ${entry.subject}`}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-          <div className="flex flex-col gap-1">
-            <h2 className={SECTION_TITLE}>{gt`Agent worktrees`}</h2>
-            {overview.data?.worktrees.map((worktree) => (
-              <div key={worktree.path} className="flex flex-col gap-0.5 px-2 py-1.5">
-                <span className="truncate font-mk-mono text-mk-12">
-                  {worktree.path.split(/[\\/]/).slice(-2).join("/")}
-                </span>
-                <span className="truncate text-mk-11 text-mk-muted">{worktree.branch}</span>
-              </div>
-            ))}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <h2 className={cn(SECTION_TITLE, "mb-0")}>{gt`Stashes · Tags`}</h2>
-            {overview.data?.stashes.map((stash) => (
-              <span key={stash.at} className="truncate text-mk-fg-3">
-                {stash.subject} · {formatRelativeTimeLabel(stash.at)}
-              </span>
-            ))}
-            <span className="font-mk-mono text-mk-12 text-mk-fg-3">
-              {overview.data?.tags.join(" · ")}
-            </span>
-          </div>
-        </nav>
-
         <main className="flex min-w-0 flex-1 flex-col lg:min-h-0">
           <div className="flex flex-wrap items-center gap-2.5 border-b border-mk-rule px-4 py-3">
             <label className="flex h-8 flex-[1_1_220px] items-center gap-2 rounded-mk-8 border border-mk-line-2 bg-mk-bg px-2.5">
@@ -338,7 +167,7 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
             </div>
           </div>
           <div className="overflow-auto lg:min-h-0 lg:flex-1">
-            <div className="min-w-[640px]">
+            <div className="min-w-[520px]">
               {log.error ? <p className="p-4 text-mk-red">{log.error}</p> : null}
               {showWip && rows[0] ? (
                 <button
@@ -366,7 +195,7 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
                     aria-pressed={commit.sha === selectedSha}
                     onClick={() => setPicked(commit.sha)}
                     className={cn(
-                      "grid h-10 w-full cursor-pointer grid-cols-[56px_minmax(0,1fr)_190px_18px_44px_64px] items-center gap-2.5 border-b border-mk-row pr-4 pl-2 text-left",
+                      "grid h-10 w-full cursor-pointer grid-cols-[56px_minmax(0,1fr)_110px_14px_40px_60px] items-center gap-2.5 border-b border-mk-row pr-4 pl-2 text-left",
                       commit.sha === selectedSha && "bg-mk-selected",
                       !matches(commit) && "opacity-30",
                     )}
@@ -442,7 +271,7 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
         </main>
 
         {wipSelected ? (
-          <GitWipPanel environmentId={environmentId} cwd={cwd} onChanged={refresh} />
+          <GitWipPanel environmentId={environmentId} cwd={cwd} onChanged={bump} />
         ) : selectedSha ? (
           <CommitDetails
             key={selectedSha}
@@ -518,7 +347,7 @@ function CommitDetails({
   return (
     <aside
       aria-label={gt`Details`}
-      className="flex w-[380px] shrink-0 flex-col gap-4 border-l border-mk-rule p-4.5 max-lg:w-full lg:overflow-y-auto"
+      className="flex w-[320px] shrink-0 flex-col gap-4 border-l border-mk-rule p-4.5 max-lg:w-full lg:overflow-y-auto"
     >
       {commit.error ? <p className="text-mk-red">{commit.error}</p> : null}
       {data ? (

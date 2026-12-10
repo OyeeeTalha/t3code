@@ -9,7 +9,7 @@ import { useEnvironmentScope } from "../../state/session";
 import { useGitStackedAction } from "../../state/sourceControlActions";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { reportGitResult } from "./gitActions";
-import type { GitScreenProps } from "./GitHeader";
+import type { GitScreenProps } from "./gitScreens";
 import { useGitContext } from "./useGitContext";
 
 /** History's right panel while the uncommitted changes row is selected. */

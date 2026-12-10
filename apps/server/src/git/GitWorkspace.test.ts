@@ -9,7 +9,7 @@ import * as Path from "effect/Path";
 import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsProcess from "../vcs/VcsProcess.ts";
-import { branchDiff } from "./GitWorkspace.ts";
+import { branchDiff, overview, runAction } from "./GitWorkspace.ts";
 
 const layer = GitVcsDriver.layer.pipe(
   Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-git-workspace-" })),
@@ -54,6 +54,49 @@ it.layer(layer)("GitWorkspace.branchDiff", (it) => {
         path: null,
         patch: "",
       });
+    }).pipe(Effect.scoped),
+  );
+});
+
+it.layer(layer)("GitWorkspace branches", (it) => {
+  it.effect("merges a remote branch and fast-forwards one that is not checked out", () =>
+    Effect.gen(function* () {
+      const git = yield* GitVcsDriver.GitVcsDriver;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped();
+      const origin = path.join(root, "origin.git");
+      const cwd = path.join(root, "work");
+      const exec = (dir: string, ...args: string[]) =>
+        git.execute({ operation: "GitWorkspace.test", cwd: dir, args, timeoutMs: 10_000 });
+      const commit = (name: string) =>
+        Effect.gen(function* () {
+          yield* fs.writeFileString(path.join(cwd, name), name);
+          yield* exec(cwd, "add", ".");
+          yield* exec(cwd, "commit", "-m", name);
+        });
+      yield* exec(root, "init", "--bare", "-b", "main", origin);
+      yield* exec(root, "clone", origin, cwd);
+      yield* exec(cwd, "config", "user.email", "test@test.com");
+      yield* exec(cwd, "config", "user.name", "Test");
+      yield* exec(cwd, "checkout", "-b", "main");
+      yield* commit("base");
+      yield* exec(cwd, "push", "-u", "origin", "main");
+      yield* exec(cwd, "checkout", "-b", "other");
+      yield* commit("from-other");
+      yield* exec(cwd, "push", "-u", "origin", "other");
+      yield* exec(cwd, "reset", "--hard", "HEAD~1");
+      yield* exec(cwd, "checkout", "main");
+
+      const before = yield* overview({ cwd });
+      assert.includeMembers([...before.remoteBranches], ["origin/main", "origin/other"]);
+      assert.strictEqual(before.conflicts, 0);
+
+      yield* runAction({ cwd, action: { kind: "updateBranch", name: "other" } });
+      yield* runAction({ cwd, action: { kind: "merge", ref: "refs/remotes/origin/other" } });
+      assert.isTrue(yield* fs.exists(path.join(cwd, "from-other")));
+      const after = yield* overview({ cwd });
+      assert.strictEqual(after.branches.find((branch) => branch.name === "other")?.behind, 0);
     }).pipe(Effect.scoped),
   );
 });

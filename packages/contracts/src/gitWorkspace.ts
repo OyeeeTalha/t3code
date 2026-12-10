@@ -38,6 +38,10 @@ export const GitWorkspaceOverview = Schema.Struct({
   fetchedAt: Schema.NullOr(Schema.String),
   changedFiles: NonNegativeInt,
   branches: Schema.Array(GitWorkspaceBranch),
+  /** Remote-tracking branches, such as `origin/main`. */
+  remoteBranches: Schema.Array(Schema.String),
+  /** Files left unmerged. */
+  conflicts: NonNegativeInt,
   worktrees: Schema.Array(
     Schema.Struct({ path: Schema.String, branch: Schema.NullOr(Schema.String) }),
   ),
@@ -145,6 +149,13 @@ export const GitWorkspaceAction = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("abort") }),
   /** A pull that merges, for a branch a fast-forward pull cannot update. */
   Schema.Struct({ kind: Schema.Literal("mergePull") }),
+  /** Merges another branch into the checked out one, fetching it first when it is remote. */
+  Schema.Struct({
+    kind: Schema.Literal("merge"),
+    ref: Schema.String.check(Schema.isPattern(/^refs\/(heads|remotes)\/./)),
+  }),
+  /** Fast-forwards a branch that is not checked out from its upstream. */
+  Schema.Struct({ kind: Schema.Literal("updateBranch"), name: TrimmedNonEmptyString }),
 ]);
 export type GitWorkspaceAction = typeof GitWorkspaceAction.Type;
 

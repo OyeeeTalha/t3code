@@ -1,5 +1,5 @@
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { treeRows } from "./treeRows";
@@ -22,12 +22,12 @@ export function FileTree<T extends { readonly path: string }>({
       return next;
     });
   return treeRows(files, collapsed).map((row) => {
-    const indent = { paddingLeft: `${row.depth * 14 + 6}px` };
+    const indent = { paddingLeft: `${row.depth * 10 + 4}px` };
     if (row.kind === "file") {
       return (
         <div
           key={row.file.path}
-          style={{ paddingLeft: `${row.depth * 14 + 26}px` }}
+          style={{ paddingLeft: `${row.depth * 10 + 18}px` }}
           className={cn(
             "flex items-center gap-2 rounded-mk-7 py-1.5 pr-2",
             row.file.path === selected && "bg-mk-selected",
@@ -48,7 +48,17 @@ export function FileTree<T extends { readonly path: string }>({
         className="flex cursor-pointer items-center gap-1.5 rounded-mk-7 py-1.5 pr-2 text-left text-mk-muted"
       >
         <Chevron aria-hidden className="size-3.5 shrink-0" />
-        <span className="min-w-0 flex-1 truncate font-mk-mono text-mk-12">{row.name}</span>
+        <span className="min-w-0 flex-1 font-mk-mono text-mk-12 break-words">
+          {/* A joined chain such as `a/b/c` wraps at its slashes. */}
+          {row.name.split("/").map((part, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- path segments never reorder
+            <Fragment key={index}>
+              {index > 0 ? "/" : null}
+              <wbr />
+              {part}
+            </Fragment>
+          ))}
+        </span>
         <span className="font-mk-mono text-mk-11">{row.count}</span>
       </button>
     );

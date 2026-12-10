@@ -35,7 +35,7 @@ import {
 import { toastManager } from "../ui/toast";
 import { GitBranchDiff } from "./GitBranchDiff";
 import { reportGitResult } from "./gitActions";
-import { GitHeader, type GitScreenProps } from "./GitHeader";
+import type { GitScreenProps } from "./gitScreens";
 import { applyMarkdownTool, type MarkdownTool } from "./markdownEdit";
 import { useGitContext } from "./useGitContext";
 
@@ -213,13 +213,6 @@ export function GitCreatePrScreen({ environmentId, cwd }: GitScreenProps) {
 
   return (
     <>
-      <GitHeader
-        environmentId={environmentId}
-        cwd={cwd}
-        tab="newPr"
-        repository={info?.repository ?? ""}
-      />
-
       <div className="flex flex-wrap items-center gap-2 border-b border-mk-rule px-5 py-3">
         <Menu>
           <MenuTrigger
