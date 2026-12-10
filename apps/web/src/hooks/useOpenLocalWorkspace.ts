@@ -19,6 +19,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { reportProjectFailure } from "./useProjectGroupUpdate";
 import { useNewThreadHandler } from "./useHandleNewThread";
+import { useImportProjectHistory } from "./useImportProjectHistory";
 
 /**
  * Opens a folder on this computer as a project in this computer's environment: an
@@ -33,6 +34,7 @@ export function useOpenLocalWorkspace() {
     label: "project unarchive",
   });
   const openThread = useNewThreadHandler();
+  const importProjectHistory = useImportProjectHistory();
   const shellHasSnapshot = useEnvironmentShellHasSnapshot(localEnvironment?.environmentId ?? null);
   const ready =
     localEnvironment?.connection.phase === "connected" &&
@@ -76,6 +78,7 @@ export function useOpenLocalWorkspace() {
             ? error
             : new Error(m(msg("T3 Code could not add the project.")));
         }
+        void importProjectHistory(environmentId, projectId);
         return projectId;
       },
       waitForProject: async (projectRef) => {
