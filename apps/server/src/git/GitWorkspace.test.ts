@@ -134,6 +134,27 @@ it.layer(layer)("GitWorkspace branches", (it) => {
         pruned.branches.map((branch) => branch.name),
         "clash",
       );
+
+      const head = () =>
+        exec(cwd, "rev-parse", "HEAD").pipe(Effect.map((out) => out.stdout.trim()));
+      const merge = (options: { noCommit?: boolean; rebase?: boolean }) =>
+        runAction({ cwd, action: { kind: "merge", ref: "refs/heads/side", ...options } });
+      yield* exec(cwd, "checkout", "-b", "side", "main");
+      yield* commit("on-side");
+      yield* exec(cwd, "checkout", "main");
+
+      // Not committing leaves the work staged, even where a fast-forward was possible.
+      const base = yield* head();
+      yield* merge({ noCommit: true });
+      assert.strictEqual(yield* head(), base);
+      assert.strictEqual((yield* overview({ cwd })).changedFiles, 1);
+      yield* exec(cwd, "merge", "--abort");
+
+      yield* commit("on-main");
+      yield* merge({ rebase: true });
+      const merges = yield* exec(cwd, "rev-list", "--merges", "--count", `${base}..HEAD`);
+      assert.strictEqual(merges.stdout.trim(), "0");
+      assert.isTrue(yield* fs.exists(path.join(cwd, "on-side")));
     }).pipe(Effect.scoped),
   );
 });
