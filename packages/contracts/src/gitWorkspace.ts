@@ -22,6 +22,8 @@ export type GitWorkspaceInput = typeof GitWorkspaceInput.Type;
 export const GitWorkspaceBranch = Schema.Struct({
   name: Schema.String,
   current: Schema.Boolean,
+  /** Such as `origin/main`; empty when the branch tracks nothing. */
+  upstream: Schema.String,
   ahead: NonNegativeInt,
   behind: NonNegativeInt,
   author: Schema.String,
@@ -153,6 +155,22 @@ export const GitWorkspaceAction = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("merge"),
     ref: Schema.String.check(Schema.isPattern(/^refs\/(heads|remotes)\/./)),
+    rebase: Schema.optionalKey(Schema.Boolean),
+    noFastForward: Schema.optionalKey(Schema.Boolean),
+    /** Leaves the merge staged for the user to commit. */
+    noCommit: Schema.optionalKey(Schema.Boolean),
+    /** Lists the merged commits in the merge message. */
+    log: Schema.optionalKey(Schema.Boolean),
+  }),
+  /** `force` also deletes a branch holding commits that are merged nowhere. */
+  Schema.Struct({
+    kind: Schema.Literal("deleteBranch"),
+    name: TrimmedNonEmptyString,
+    force: Schema.Boolean,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("deleteRemoteBranch"),
+    ref: Schema.String.check(Schema.isPattern(/^refs\/remotes\/[^/]+\/./)),
   }),
   /** Fast-forwards a branch that is not checked out from its upstream. */
   Schema.Struct({ kind: Schema.Literal("updateBranch"), name: TrimmedNonEmptyString }),

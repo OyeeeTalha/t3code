@@ -104,6 +104,36 @@ it.layer(layer)("GitWorkspace branches", (it) => {
       yield* exec(cwd, "commit", "-m", "clash");
       yield* runAction({ cwd, action: { kind: "merge", ref: "refs/heads/main" } });
       assert.strictEqual((yield* overview({ cwd })).conflicts, 1);
+
+      yield* exec(cwd, "merge", "--abort");
+      yield* exec(cwd, "checkout", "main");
+      // `clash` holds a commit that is merged nowhere, so only force deletes it.
+      const refused = yield* runAction({
+        cwd,
+        action: { kind: "deleteBranch", name: "clash", force: false },
+      }).pipe(Effect.flip);
+      assert.strictEqual(refused._tag, "GitCommandError");
+      yield* runAction({ cwd, action: { kind: "deleteBranch", name: "clash", force: true } });
+
+      // Being pushed does not make a branch safe to delete: its remote copy may go next.
+      yield* exec(cwd, "checkout", "-b", "pushed", "main");
+      yield* commit("only-on-pushed");
+      yield* exec(cwd, "push", "-u", "origin", "pushed");
+      yield* exec(cwd, "checkout", "main");
+      yield* runAction({
+        cwd,
+        action: { kind: "deleteBranch", name: "pushed", force: false },
+      }).pipe(Effect.flip);
+      yield* runAction({
+        cwd,
+        action: { kind: "deleteRemoteBranch", ref: "refs/remotes/origin/other" },
+      });
+      const pruned = yield* overview({ cwd });
+      assert.notInclude([...pruned.remoteBranches], "origin/other");
+      assert.notInclude(
+        pruned.branches.map((branch) => branch.name),
+        "clash",
+      );
     }).pipe(Effect.scoped),
   );
 });

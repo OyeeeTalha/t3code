@@ -75,7 +75,7 @@ export const overview = Effect.fn("GitWorkspace.overview")(function* ({ cwd }: G
           "for-each-ref",
           "--count=40",
           "--sort=-committerdate",
-          "--format=%(HEAD)%1f%(refname:short)%1f%(upstream:track,nobracket)%1f%(authorname)%1f%(contents:subject)",
+          "--format=%(HEAD)%1f%(refname:short)%1f%(upstream:short)%1f%(upstream:track,nobracket)%1f%(authorname)%1f%(contents:subject)",
           "refs/heads",
         ]),
         read([
@@ -101,8 +101,9 @@ export const overview = Effect.fn("GitWorkspace.overview")(function* ({ cwd }: G
       { concurrency: 4 },
     );
   const branches = lines(refs).map((line) => {
-    const [head, name = "", track = "", author = "", subject = ""] = line.split(FIELD);
-    return { name, current: head === "*", author, subject, ...parseTrack(track) };
+    const [head, name = "", upstream = "", track = "", author = "", subject = ""] =
+      line.split(FIELD);
+    return { name, current: head === "*", upstream, author, subject, ...parseTrack(track) };
   });
   const current = branches.find((branch) => branch.current);
   const fetched = yield* fs.stat(fetchHead.trim()).pipe(
@@ -446,6 +447,33 @@ const performAction = Effect.fnUntraced(function* (
     case "fetch":
       yield* write(["fetch", "--all", "--prune"]);
       return;
+    case "deleteBranch": {
+      // `git branch -d` also accepts a branch merged only into its upstream, which may go next.
+      if (!action.force) {
+        const git = yield* GitVcsDriver.GitVcsDriver;
+        const merged = yield* git.execute({
+          operation: "GitWorkspace.deleteBranch",
+          cwd,
+          args: ["merge-base", "--is-ancestor", `refs/heads/${action.name}`, "HEAD"],
+          allowNonZeroExit: true,
+        });
+        if (merged.exitCode !== 0) {
+          return yield* new GitCommandError({
+            operation: "GitWorkspace.deleteBranch",
+            command: "git branch -d",
+            cwd,
+            detail: `${action.name} has commits that the current branch does not. Tick Force delete to delete it anyway.`,
+          });
+        }
+      }
+      yield* write(["branch", "-D", "--end-of-options", action.name]);
+      return;
+    }
+    case "deleteRemoteBranch": {
+      const [, , remote = "", ...branch] = action.ref.split("/");
+      yield* write(["push", "--end-of-options", remote, `:refs/heads/${branch.join("/")}`]);
+      return;
+    }
     case "updateBranch": {
       const upstream = yield* write([
         "for-each-ref",

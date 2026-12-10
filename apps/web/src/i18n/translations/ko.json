@@ -22252,5 +22252,21 @@
   "569fd52ffdfed9ab": ["Merge into ", ["_gt_1"]],
   "cb3c1d8988a6caa2": "Remotes",
   "d8a9e033532c9048": "Stashes",
-  "a9c744b211a180ea": "Tags"
+  "a9c744b211a180ea": "Tags",
+  "42faa921e1deea72": ["Delete ", ["branch"], "?"],
+  "631605d89758a863": "This deletes the branch on the remote, for everyone.",
+  "27d08e2148a365ee": "A branch with commits that are not in the current branch needs Force delete.",
+  "8d1d99d5230383d6": "Force delete",
+  "dd2df08ba03873f7": ["Also delete ", ["branch"], " on the remote"],
+  "dda0b75fc5854fda": "Delete",
+  "3b1d9fd46c9286ac": ["Into the local branch ", ["branch"]],
+  "05a29d57d5414d33": "Pull from remote",
+  "bce5cd4406706213": "Remote branch",
+  "bb6909a794ad0ef8": "Commit merged changes immediately",
+  "7251cdba0d650aae": "Include messages from the commits being merged",
+  "91d0413dbb6c4b49": "Create a new commit even if a fast-forward is possible",
+  "30062a907bfafc47": "Rebase instead of merge",
+  "2901aa6f3cbbe856": "Could not delete the remote branch",
+  "1499142ea86a5946": "Delete…",
+  "d417b8f60c9795f2": "Could not delete the branch"
 }

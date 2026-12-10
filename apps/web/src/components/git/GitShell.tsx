@@ -13,7 +13,7 @@ import { cn, randomUUID } from "../../lib/utils";
 import { gitWorkspaceEnvironment } from "../../state/gitWorkspace";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
-import { useGitStackedAction, useVcsPullAction } from "../../state/sourceControlActions";
+import { useGitStackedAction } from "../../state/sourceControlActions";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { vcsEnvironment } from "../../state/vcs";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
@@ -28,6 +28,7 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { confirmGitAction, reportGitResult } from "./gitActions";
+import { DeleteBranchDialog, type PullChoice, PullDialog } from "./GitDialogs";
 import { enabledGitScreens, type GitScreenProps, type GitTab } from "./gitScreens";
 import { useGitRefresh } from "./gitVersion";
 import { useGitContext } from "./useGitContext";
@@ -61,9 +62,10 @@ function useRepository({ environmentId, cwd }: GitScreenProps) {
 
   const act = async (title: string, work: () => Promise<Parameters<typeof reportGitResult>[0]>) => {
     setBusy(true);
-    reportGitResult(await work(), title);
+    const done = reportGitResult(await work(), title);
     setBusy(false);
     bump();
+    return done;
   };
   const run = (title: string, action: GitWorkspaceAction) =>
     act(title, () => runAction({ environmentId, input: { cwd, action } }));
@@ -85,6 +87,20 @@ function useRepository({ environmentId, cwd }: GitScreenProps) {
       await run(gt`Could not merge`, { kind: "merge", ref });
       merged.current = true;
     },
+    pull: async ({ from, ...options }: PullChoice) => {
+      const ref = `refs/remotes/${from}`;
+      const done = await run(gt`Could not pull`, { kind: "merge", ref, ...options });
+      merged.current = true;
+      // An uncommitted merge waits on the Changes screen.
+      if (done && options.noCommit && !options.rebase) {
+        void navigate({ to: "/git", search: { env: environmentId, cwd, tab: "changes" } });
+      }
+    },
+    deleteRemote: (name: string) =>
+      run(gt`Could not delete the remote branch`, {
+        kind: "deleteRemoteBranch",
+        ref: `refs/remotes/${name}`,
+      }),
   };
 }
 
@@ -95,11 +111,13 @@ function BranchItems({
   repository,
   name,
   branch,
+  onDelete,
 }: {
   readonly repository: Repository;
   readonly name: string;
   /** Absent for a remote-tracking branch. */
   readonly branch?: Branch;
+  readonly onDelete: () => void;
 }) {
   const gt = useGT();
   const target = repository.branch ?? "HEAD";
@@ -119,6 +137,9 @@ function BranchItems({
           <MenuItemLabel>{gt`Pull ${{ count: branch.behind }}`}</MenuItemLabel>
         </MenuItem>
       ) : null}
+      <MenuItem variant="destructive" onClick={onDelete}>
+        <MenuItemLabel>{gt`Delete…`}</MenuItemLabel>
+      </MenuItem>
     </>
   );
 }
@@ -127,7 +148,7 @@ export function GitToolbar({ environmentId, cwd }: GitScreenProps) {
   const gt = useGT();
   const repository = useRepository({ environmentId, cwd });
   const { data, branch, disabled, act } = repository;
-  const pull = useVcsPullAction({ environmentId, cwd });
+  const [pulling, setPulling] = useState(false);
   const push = useGitStackedAction({ environmentId, cwd });
   const status = useEnvironmentQuery(vcsEnvironment.status({ environmentId, input: { cwd } }));
   // The pull request behind "Open PR" may have been opened after this was last read.
@@ -195,9 +216,9 @@ export function GitToolbar({ environmentId, cwd }: GitScreenProps) {
         <button
           type="button"
           // Not gated on `behind`: that count is only as fresh as the last fetch.
-          disabled={disabled || !branch}
+          disabled={disabled || !branch || !data?.remoteBranches.length}
           className={TOOL}
-          onClick={() => void act(gt`Could not pull`, () => pull.run())}
+          onClick={() => setPulling(true)}
         >
           {gt`Pull ${{ count: data?.behind ?? 0 }}`}
         </button>
@@ -226,6 +247,15 @@ export function GitToolbar({ environmentId, cwd }: GitScreenProps) {
         ) : null}
         <AppRouteModalClose />
       </div>
+      {pulling && data && branch ? (
+        <PullDialog
+          branch={branch}
+          upstream={data.branches.find((entry) => entry.current)?.upstream ?? ""}
+          remoteBranches={data.remoteBranches}
+          onClose={() => setPulling(false)}
+          onPull={(choice) => void repository.pull(choice)}
+        />
+      ) : null}
     </header>
   );
 }
@@ -251,6 +281,8 @@ export function GitSidebar({ environmentId, cwd, tab }: GitScreenProps & { reado
   const screens = useClientSettings(enabledGitScreens);
   const repository = useRepository({ environmentId, cwd });
   const { data, disabled } = repository;
+  /** The branch awaiting a yes to its deletion; `branch` is absent for a remote one. */
+  const [doomed, setDoomed] = useState<{ name: string; branch?: Branch } | null>(null);
   const { threads } = useGitContext(environmentId, cwd);
   const counts: Partial<Record<GitTab, number | undefined>> = {
     changes: data?.changedFiles,
@@ -335,7 +367,12 @@ export function GitSidebar({ environmentId, cwd, tab }: GitScreenProps & { reado
                 {content}
               </MenuTrigger>
               <MenuPopup align="start">
-                <BranchItems repository={repository} name={entry.name} branch={entry} />
+                <BranchItems
+                  repository={repository}
+                  name={entry.name}
+                  branch={entry}
+                  onDelete={() => setDoomed({ name: entry.name, branch: entry })}
+                />
               </MenuPopup>
             </Menu>
           );
@@ -357,7 +394,11 @@ export function GitSidebar({ environmentId, cwd, tab }: GitScreenProps & { reado
                 <span className={REF_NAME}>{name}</span>
               </MenuTrigger>
               <MenuPopup align="start">
-                <BranchItems repository={repository} name={name} />
+                <BranchItems
+                  repository={repository}
+                  name={name}
+                  onDelete={() => setDoomed({ name })}
+                />
               </MenuPopup>
             </Menu>
           ))}
@@ -392,6 +433,31 @@ export function GitSidebar({ environmentId, cwd, tab }: GitScreenProps & { reado
             </span>
           ))}
         </Section>
+      ) : null}
+      {doomed ? (
+        <DeleteBranchDialog
+          name={doomed.name}
+          remote={!doomed.branch}
+          upstream={
+            data?.remoteBranches.includes(doomed.branch?.upstream ?? "")
+              ? (doomed.branch?.upstream ?? "")
+              : ""
+          }
+          onClose={() => setDoomed(null)}
+          onDelete={async ({ force, withUpstream }) => {
+            if (!doomed.branch) {
+              void repository.deleteRemote(doomed.name);
+              return;
+            }
+            const { upstream } = doomed.branch;
+            const done = await repository.run(gt`Could not delete the branch`, {
+              kind: "deleteBranch",
+              name: doomed.name,
+              force,
+            });
+            if (done && withUpstream) await repository.deleteRemote(upstream);
+          }}
+        />
       ) : null}
     </nav>
   );

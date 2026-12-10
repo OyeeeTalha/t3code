@@ -305,7 +305,18 @@ export const runConflictAction = Effect.fn("GitConflicts.runConflictAction")(fun
       if (remoteRef) {
         yield* run(root, ["fetch", "--end-of-options", remoteRef[1]!, remoteRef[2]!]);
       }
-      const result = yield* execute(root, ["merge", "--no-edit", "--end-of-options", action.ref], {
+      const args = action.rebase
+        ? ["rebase", action.ref]
+        : [
+            "merge",
+            // `--no-commit` alone would still fast-forward, leaving nothing to commit.
+            ...(action.noCommit ? ["--no-commit", "--no-ff"] : ["--no-edit"]),
+            ...(action.noFastForward && !action.noCommit ? ["--no-ff"] : []),
+            ...(action.log ? ["--log"] : []),
+            "--end-of-options",
+            action.ref,
+          ];
+      const result = yield* execute(root, args, {
         allowNonZeroExit: true,
         timeoutMs: CONTINUE_TIMEOUT_MS,
       });
