@@ -97,6 +97,13 @@ it.layer(layer)("GitWorkspace branches", (it) => {
       assert.isTrue(yield* fs.exists(path.join(cwd, "from-other")));
       const after = yield* overview({ cwd });
       assert.strictEqual(after.branches.find((branch) => branch.name === "other")?.behind, 0);
+
+      yield* exec(cwd, "checkout", "-b", "clash", "main~1");
+      yield* fs.writeFileString(path.join(cwd, "from-other"), "different");
+      yield* exec(cwd, "add", ".");
+      yield* exec(cwd, "commit", "-m", "clash");
+      yield* runAction({ cwd, action: { kind: "merge", ref: "refs/heads/main" } });
+      assert.strictEqual((yield* overview({ cwd })).conflicts, 1);
     }).pipe(Effect.scoped),
   );
 });

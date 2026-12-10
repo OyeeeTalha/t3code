@@ -3,10 +3,10 @@ import {
   type GitWorkspaceAction,
   type GitWorkspaceOverview,
 } from "@t3tools/contracts";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { BookIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn, randomUUID } from "../../lib/utils";
@@ -49,6 +49,15 @@ function useRepository({ environmentId, cwd }: GitScreenProps) {
   const switchRef = useAtomCommand(vcsEnvironment.switchRef, { reportFailure: false });
   const [busy, setBusy] = useState(false);
   const branch = overview.data?.branch ?? null;
+  const navigate = useNavigate();
+  const merged = useRef(false);
+  const conflicts = overview.data?.conflicts ?? 0;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a merge only reports its conflicts through the re-read repository
+  useEffect(() => {
+    if (!merged.current || conflicts === 0) return;
+    merged.current = false;
+    void navigate({ to: "/git", search: { env: environmentId, cwd, tab: "conflicts" } });
+  }, [conflicts, environmentId, cwd, navigate]);
 
   const act = async (title: string, work: () => Promise<Parameters<typeof reportGitResult>[0]>) => {
     setBusy(true);
@@ -73,7 +82,8 @@ function useRepository({ environmentId, cwd }: GitScreenProps) {
     merge: async (name: string, ref: string) => {
       const target = branch ?? "HEAD";
       if (!(await confirmGitAction(gt`Merge ${name} into ${target}?`))) return;
-      void run(gt`Could not merge`, { kind: "merge", ref });
+      await run(gt`Could not merge`, { kind: "merge", ref });
+      merged.current = true;
     },
   };
 }

@@ -440,17 +440,12 @@ const performAction = Effect.fnUntraced(function* (
     case "continue":
     case "abort":
     case "mergePull":
+    case "merge":
       yield* GitConflicts.runConflictAction(root, action);
       return;
     case "fetch":
       yield* write(["fetch", "--all", "--prune"]);
       return;
-    case "merge": {
-      const remoteRef = /^refs\/remotes\/([^/]+)\/(.+)$/.exec(action.ref);
-      if (remoteRef) yield* write(["fetch", "--end-of-options", remoteRef[1]!, remoteRef[2]!]);
-      yield* write(["merge", "--no-edit", "--end-of-options", action.ref]);
-      return;
-    }
     case "updateBranch": {
       const upstream = yield* write([
         "for-each-ref",

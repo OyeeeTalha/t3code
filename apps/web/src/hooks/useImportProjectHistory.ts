@@ -3,14 +3,18 @@ import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { part, plural, useGT } from "gt-react";
 
 import { toastManager } from "../components/ui/toast";
-import { agentSessionImport } from "../state/agentSessions";
+import { agentSessionImport, agentSessionScan } from "../state/agentSessions";
 import { useAtomCommand } from "../state/use-atom-command";
+import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 
 /** Brings a newly added project's Claude Code, Codex and Pi conversations in as threads. */
 export function useImportProjectHistory() {
   const gt = useGT();
   const importThreads = useAtomCommand(agentSessionImport, { reportFailure: false });
+  const rescan = useAtomQueryRunner(agentSessionScan, { refresh: true, reportFailure: false });
   return async (environmentId: EnvironmentId, projectId: ProjectId) => {
+    // The server imports from its last scan, which can predate the newest sessions.
+    await rescan({ environmentId, input: {} });
     const result = await importThreads({ environmentId, input: { projectId } });
     if (result._tag === "Failure") {
       if (!isAtomCommandInterrupted(result)) {

@@ -22,7 +22,9 @@ const LEFTOVER_MARKER = /^(<<<<<<<|>>>>>>>)( |\r?$)/m;
 
 export type ConflictAction = Extract<
   GitWorkspaceAction,
-  { kind: "resolveFile" | "takeSide" | "reopenFile" | "continue" | "abort" | "mergePull" }
+  {
+    kind: "resolveFile" | "takeSide" | "reopenFile" | "continue" | "abort" | "mergePull" | "merge";
+  }
 >;
 
 const execute = Effect.fnUntraced(function* (
@@ -295,6 +297,21 @@ export const runConflictAction = Effect.fn("GitConflicts.runConflictAction")(fun
       });
       if (result.exitCode !== 0 && (yield* unmergedStages(root)).size === 0) {
         return yield* fail(root, result.stderr.trim() || "Could not pull.");
+      }
+      return;
+    }
+    case "merge": {
+      const remoteRef = /^refs\/remotes\/([^/]+)\/(.+)$/.exec(action.ref);
+      if (remoteRef) {
+        yield* run(root, ["fetch", "--end-of-options", remoteRef[1]!, remoteRef[2]!]);
+      }
+      const result = yield* execute(root, ["merge", "--no-edit", "--end-of-options", action.ref], {
+        allowNonZeroExit: true,
+        timeoutMs: CONTINUE_TIMEOUT_MS,
+      });
+      // Stopping on conflicts is not a failure: the Conflicts screen takes it from here.
+      if (result.exitCode !== 0 && (yield* unmergedStages(root)).size === 0) {
+        return yield* fail(root, result.stderr.trim() || "Could not merge.");
       }
       return;
     }
