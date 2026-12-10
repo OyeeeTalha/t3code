@@ -302,7 +302,9 @@ const make = Effect.gen(function* () {
                     : messageEvents({ threadId, index, message }),
                 );
                 if (changed.length === 0 && stored.length === thread.messages.length) return true;
-                if (runs.length > 0 || stored.length > thread.messages.length) return false;
+                // Continued here, so the thread is ahead of the transcript: nothing failed.
+                if (runs.length > 0) return null;
+                if (stored.length > thread.messages.length) return false;
                 const events = [
                   ...(thread.omittedMessageCount > 0
                     ? [
@@ -327,7 +329,7 @@ const make = Effect.gen(function* () {
                 return true;
               }),
             );
-            if (!current) return false;
+            if (current !== true) return current;
             yield* persistRuntime;
             yield* runtimes.recordImportedTranscript({ threadId, source });
             importedThreadIds.add(threadId);

@@ -21,6 +21,7 @@ import { T, useGT, useMessages, plural, part } from "gt-react";
 
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { releaseProjectDraftUploads } from "../../lib/composerDraftUploads";
+import { useImportProjectHistory } from "../../hooks/useImportProjectHistory";
 import { persistClientSettingsUpdate, useClientSettings } from "../../hooks/useSettings";
 import { readLocalApi } from "../../localApi";
 import { derivePhysicalProjectKey } from "@t3tools/client-runtime/state/project-grouping";
@@ -290,6 +291,15 @@ function ProjectDetail({
     reportFailure: false,
   });
   const projectNameEditedRef = useRef(false);
+  const importProjectHistory = useImportProjectHistory();
+  const [isImportingHistory, setIsImportingHistory] = useState(false);
+  const importHistory = async () => {
+    setIsImportingHistory(true);
+    for (const member of group.memberProjects) {
+      await importProjectHistory(member.environmentId, member.id, { announceNone: true });
+    }
+    setIsImportingHistory(false);
+  };
 
   const faviconPath = group.faviconPath ?? null;
   const projectIcon = group.projectIcon ?? null;
@@ -643,6 +653,20 @@ function ProjectDetail({
                   <T>Choose file</T>
                 </Button>
               </div>
+            }
+          />
+          <SettingsRow
+            title={gt`Chat history`}
+            description={gt`Import this project's Claude Code, Codex and Pi chats from the last 30 days.`}
+            control={
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isImportingHistory || !canEditGroup}
+                onClick={() => void importHistory()}
+              >
+                <T>Import chat history</T>
+              </Button>
             }
           />
           {canOrganize ? (

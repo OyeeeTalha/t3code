@@ -22437,5 +22437,8 @@
   "1499142ea86a5946": "Delete…",
   "d417b8f60c9795f2": "Could not delete the branch",
   "44016c3e1849087a": "Import chat history",
-  "6cf5b9dbed4c9ccb": "No new chats to import"
+  "6cf5b9dbed4c9ccb": "No new chats to import",
+  "4e7908fd2b66ba13": "Chat history",
+  "34a7bbf8c0978137": "Import this project's Claude Code, Codex and Pi chats from the last 30 days.",
+  "37a2e1be2dcc287f": "Import chat history"
 }

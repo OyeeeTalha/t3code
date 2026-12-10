@@ -600,7 +600,10 @@ it.effect("re-import leaves an import thread that has runs at its stored message
       { role: "assistant", text: "Native continuation", createdAt: timestamp },
     );
 
-    expect(yield* (yield* makeImporter([continued])).run).toMatchObject({ skippedCount: 1 });
+    expect(yield* (yield* makeImporter([continued])).run).toMatchObject({
+      importedCount: 0,
+      skippedCount: 0,
+    });
     expect(
       (yield* projections.getThreadRecords(threadId, ["messages"])).messages.map(
         (message) => message.text,

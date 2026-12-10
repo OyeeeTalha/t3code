@@ -40,7 +40,7 @@ export function ProjectsSettings() {
       (scope.reason === "project-missing" || scope.reason === "checkout-missing"));
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {environment ? (
+      {environment && !(value.project && projectScope) ? (
         <div className="shrink-0 border-b border-border/60 px-6 py-3">
           <SettingsRow
             title={gt`Import projects and their threads`}
