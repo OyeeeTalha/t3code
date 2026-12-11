@@ -78,7 +78,7 @@ export function useOpenLocalWorkspace() {
             ? error
             : new Error(m(msg("T3 Code could not add the project.")));
         }
-        void importProjectHistory(environmentId, projectId);
+        void importProjectHistory([{ environmentId, id: projectId }]);
         return projectId;
       },
       waitForProject: async (projectRef) => {

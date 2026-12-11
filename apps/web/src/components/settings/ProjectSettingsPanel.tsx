@@ -295,9 +295,7 @@ function ProjectDetail({
   const [isImportingHistory, setIsImportingHistory] = useState(false);
   const importHistory = async () => {
     setIsImportingHistory(true);
-    for (const member of group.memberProjects) {
-      await importProjectHistory(member.environmentId, member.id, { announceNone: true });
-    }
+    await importProjectHistory(group.memberProjects, { announceNone: true });
     setIsImportingHistory(false);
   };
 
@@ -657,7 +655,7 @@ function ProjectDetail({
           />
           <SettingsRow
             title={gt`Chat history`}
-            description={gt`Import this project's Claude Code, Codex and Pi chats from the last 30 days.`}
+            description={gt`Import this project's ${{ claude: "Claude Code" }}, ${{ codex: "Codex" }} and ${{ pi: "Pi" }} chats from the last 30 days.`}
             control={
               <Button
                 size="sm"

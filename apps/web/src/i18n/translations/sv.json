@@ -23295,9 +23295,17 @@
   "2901aa6f3cbbe856": "Could not delete the remote branch",
   "1499142ea86a5946": "Delete…",
   "d417b8f60c9795f2": "Could not delete the branch",
-  "44016c3e1849087a": "Import chat history",
-  "6cf5b9dbed4c9ccb": "No new chats to import",
-  "4e7908fd2b66ba13": "Chat history",
-  "34a7bbf8c0978137": "Import this project's Claude Code, Codex and Pi chats from the last 30 days.",
-  "37a2e1be2dcc287f": "Import chat history"
+  "44016c3e1849087a": "Importera chatthistorik",
+  "6cf5b9dbed4c9ccb": "Inga nya chattar att importera",
+  "4e7908fd2b66ba13": "Chatthistorik",
+  "37a2e1be2dcc287f": "Importera chatthistorik",
+  "5621c5830ae8b71c": [
+    "Importera det här projektets chattar från ",
+    ["claude"],
+    ", ",
+    ["codex"],
+    " och ",
+    ["pi"],
+    " från de senaste 30 dagarna."
+  ]
 }

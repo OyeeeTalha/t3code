@@ -275,6 +275,9 @@ const make = Effect.gen(function* () {
           const existing = yield* Effect.option(orchestrator.getThreadRecords(threadId, []));
           if (Option.isSome(existing)) {
             if (existing.value.thread.projectId !== input.projectId) {
+              // A linked worktree and its main checkout both read the worktree's chats, so
+              // one that the other project already shows is not a failure.
+              if (existing.value.thread.deletedAt === null) return null;
               return yield* new AgentSessionThreadProjectConflictError({
                 threadId,
                 expectedProjectId: input.projectId,
@@ -302,8 +305,22 @@ const make = Effect.gen(function* () {
                     : messageEvents({ threadId, index, message }),
                 );
                 if (changed.length === 0 && stored.length === thread.messages.length) return true;
-                // Continued here, so the thread is ahead of the transcript: nothing failed.
-                if (runs.length > 0) return null;
+                if (runs.length > 0) {
+                  // Turns run here shift positions against a capped transcript window, so match
+                  // by content: only a transcript message the thread lacks counts as skipped.
+                  const unmatched = new Map<string, number>();
+                  for (const { role, text } of stored) {
+                    const key = `${role}:${text}`;
+                    unmatched.set(key, (unmatched.get(key) ?? 0) + 1);
+                  }
+                  const holdsAll = thread.messages.every(({ role, text }) => {
+                    const key = `${role}:${text}`;
+                    const left = unmatched.get(key) ?? 0;
+                    unmatched.set(key, left - 1);
+                    return left > 0;
+                  });
+                  return holdsAll ? null : false;
+                }
                 if (stored.length > thread.messages.length) return false;
                 const events = [
                   ...(thread.omittedMessageCount > 0

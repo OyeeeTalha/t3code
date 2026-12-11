@@ -1396,9 +1396,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             copyPathToClipboard(group.workspaceRoot, { path: group.workspaceRoot });
             return;
           case "import-history":
-            for (const member of group.memberProjects) {
-              void importProjectHistory(member.environmentId, member.id, { announceNone: true });
-            }
+            void importProjectHistory(group.memberProjects, { announceNone: true });
             return;
           case "pin":
           case "unpin":

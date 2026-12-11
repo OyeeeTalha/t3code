@@ -2064,9 +2064,7 @@ function OpenCommandPaletteDialog(props: {
       description: contextualProjectGroup.displayName,
       icon: <FolderIcon className={ITEM_ICON_CLASS} />,
       run: async () => {
-        for (const member of contextualProjectGroup.memberProjects) {
-          void importProjectHistory(member.environmentId, member.id, { announceNone: true });
-        }
+        void importProjectHistory(contextualProjectGroup.memberProjects, { announceNone: true });
       },
     });
   }
@@ -2362,7 +2360,7 @@ function OpenCommandPaletteDialog(props: {
       }
       return;
     }
-    void importProjectHistory(input.environmentId, projectId);
+    void importProjectHistory([{ environmentId: input.environmentId, id: projectId }]);
 
     const navigationResult = await settlePromise(() =>
       openAddedProject(
