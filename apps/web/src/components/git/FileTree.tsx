@@ -4,14 +4,14 @@ import { Fragment, type ReactNode, useState } from "react";
 import { cn } from "../../lib/utils";
 import { treeRows } from "./treeRows";
 
-/** Files grouped under folders that open and close. `renderFile` fills a file's row. */
+/** Files grouped under folders that open and close. `renderFile` fills a file's row; `selected` is one path or several. */
 export function FileTree<T extends { readonly path: string }>({
   files,
   selected,
   renderFile,
 }: {
   readonly files: ReadonlyArray<T>;
-  readonly selected: string | undefined;
+  readonly selected: string | ReadonlySet<string> | undefined;
   readonly renderFile: (file: T, name: string) => ReactNode;
 }) {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -30,7 +30,9 @@ export function FileTree<T extends { readonly path: string }>({
           style={{ paddingLeft: `${row.depth * 10 + 18}px` }}
           className={cn(
             "flex items-center gap-2 rounded-mk-7 py-1.5 pr-2",
-            row.file.path === selected && "bg-mk-selected",
+            (typeof selected === "string"
+              ? row.file.path === selected
+              : selected?.has(row.file.path)) && "bg-mk-selected",
           )}
         >
           {renderFile(row.file, row.name)}

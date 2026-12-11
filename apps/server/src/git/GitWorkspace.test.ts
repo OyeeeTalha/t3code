@@ -158,3 +158,81 @@ it.layer(layer)("GitWorkspace branches", (it) => {
     }).pipe(Effect.scoped),
   );
 });
+
+it.layer(layer)("GitWorkspace file actions", (it) => {
+  it.effect("discards, deletes and stashes chosen files, and moves the branch", () =>
+    Effect.gen(function* () {
+      const git = yield* GitVcsDriver.GitVcsDriver;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* fs.makeTempDirectoryScoped();
+      const exec = (...args: string[]) =>
+        git
+          .execute({ operation: "GitWorkspace.test", cwd, args, timeoutMs: 10_000 })
+          .pipe(Effect.map((result) => result.stdout.trim()));
+      const write = (name: string, text: string) => fs.writeFileString(path.join(cwd, name), text);
+      const read = (name: string) => fs.readFileString(path.join(cwd, name));
+      const exists = (name: string) => fs.exists(path.join(cwd, name));
+      const act = (action: Parameters<typeof runAction>[0]["action"]) => runAction({ cwd, action });
+      yield* exec("init", "-b", "main");
+      yield* exec("config", "user.email", "test@test.com");
+      yield* exec("config", "user.name", "Test");
+      yield* write("a.txt", "a\n");
+      yield* write("b.txt", "b\n");
+      yield* write("c [1].txt", "c\n");
+      yield* exec("add", ".");
+      yield* exec("commit", "-m", "base");
+      const base = yield* exec("rev-parse", "HEAD");
+
+      // A modified file, a staged new one, an untracked one and a deleted one, together.
+      yield* write("a.txt", "changed\n");
+      yield* write("new.txt", "new\n");
+      yield* exec("add", "new.txt");
+      yield* write("loose.txt", "loose\n");
+      yield* fs.remove(path.join(cwd, "c [1].txt"));
+      yield* act({ kind: "discard", paths: ["a.txt", "new.txt", "loose.txt", "c [1].txt"] });
+      assert.strictEqual(yield* read("a.txt"), "a\n");
+      assert.strictEqual(yield* read("c [1].txt"), "c\n");
+      assert.isFalse(yield* exists("new.txt"));
+      assert.isFalse(yield* exists("loose.txt"));
+      assert.strictEqual(yield* exec("status", "--porcelain"), "");
+
+      yield* write("loose.txt", "loose\n");
+      yield* act({ kind: "deleteFiles", paths: ["b.txt", "loose.txt"] });
+      assert.isFalse(yield* exists("b.txt"));
+      assert.isFalse(yield* exists("loose.txt"));
+      assert.strictEqual(yield* exec("status", "--porcelain"), "D b.txt");
+      yield* act({ kind: "discard", paths: ["b.txt"] });
+
+      // Stashes are found by commit, so a newer stash does not shift the one asked for.
+      yield* write("a.txt", "first\n");
+      yield* act({ kind: "stash", message: "first", paths: ["a.txt"] });
+      yield* write("b.txt", "second\n");
+      yield* write("untracked.txt", "u\n");
+      yield* act({ kind: "stash", message: "" });
+      assert.isFalse(yield* exists("untracked.txt"));
+      const stashes = (yield* overview({ cwd })).stashes;
+      assert.deepStrictEqual(
+        stashes.map((stash) => stash.subject.replace(/^On main: /, "")),
+        ["WIP on main: " + base.slice(0, 7) + " base", "first"],
+      );
+      yield* act({ kind: "applyStash", sha: stashes[1]!.sha, pop: true });
+      assert.strictEqual(yield* read("a.txt"), "first\n");
+      yield* act({ kind: "dropStash", sha: stashes[0]!.sha });
+      assert.deepStrictEqual((yield* overview({ cwd })).stashes, []);
+      const gone = yield* act({ kind: "dropStash", sha: stashes[0]!.sha }).pipe(Effect.flip);
+      assert.strictEqual(gone._tag, "GitCommandError");
+
+      yield* exec("commit", "-am", "second");
+      yield* act({ kind: "undoCommit" });
+      assert.strictEqual(yield* exec("rev-parse", "HEAD"), base);
+      assert.strictEqual(yield* exec("status", "--porcelain"), "M  a.txt");
+      yield* exec("commit", "-m", "again");
+      yield* act({ kind: "reset", sha: base, mode: "hard" });
+      assert.strictEqual(yield* read("a.txt"), "a\n");
+
+      yield* act({ kind: "createBranch", name: "topic", sha: base });
+      assert.strictEqual(yield* exec("branch", "--show-current"), "topic");
+    }).pipe(Effect.scoped),
+  );
+});

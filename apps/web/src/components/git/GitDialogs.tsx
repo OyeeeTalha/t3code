@@ -11,6 +11,7 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
+import { Input } from "../ui/input";
 
 function Check({
   label,
@@ -208,6 +209,67 @@ export function PullDialog({
             }}
           >
             {gt`Pull`}
+          </Button>
+        </DialogFooter>
+      </DialogPopup>
+    </Dialog>
+  );
+}
+
+/** Asks for one line, such as a branch name or a stash message. */
+export function TextDialog({
+  title,
+  description,
+  label,
+  action,
+  required,
+  onClose,
+  onSubmit,
+}: {
+  readonly title: string;
+  readonly description?: string;
+  readonly label: string;
+  readonly action: string;
+  readonly required: boolean;
+  readonly onClose: () => void;
+  readonly onSubmit: (value: string) => void;
+}) {
+  const gt = useGT();
+  const [value, setValue] = useState("");
+  const ready = !required || value.trim() !== "";
+  const submit = () => {
+    if (!ready) return;
+    onClose();
+    onSubmit(value.trim());
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogPopup className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          {description ? <DialogDescription>{description}</DialogDescription> : null}
+        </DialogHeader>
+        <DialogPanel>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              submit();
+            }}
+          >
+            <Input
+              autoFocus
+              aria-label={label}
+              placeholder={label}
+              value={value}
+              onChange={(event) => setValue(event.target.value)}
+            />
+          </form>
+        </DialogPanel>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>{gt`Cancel`}</Button>
+          <Button disabled={!ready} onClick={submit}>
+            {action}
           </Button>
         </DialogFooter>
       </DialogPopup>

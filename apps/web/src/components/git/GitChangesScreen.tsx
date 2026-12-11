@@ -6,7 +6,7 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
-import { useState } from "react";
+import { type MouseEvent as ReactMouseEvent, useState } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { cn, randomUUID } from "../../lib/utils";
@@ -17,12 +17,18 @@ import { useGitStackedAction } from "../../state/sourceControlActions";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { type DiffHunk, type DiffLine, parseHunks, splitRows } from "./diffHunks";
-import { confirmGitAction, reportGitResult } from "./gitActions";
+import { confirmGitAction, copyGitText, reportGitResult, showGitMenu } from "./gitActions";
+import { TextDialog } from "./GitDialogs";
 import { FileTree } from "./FileTree";
 import type { GitScreenProps } from "./gitScreens";
 import { useGitRefresh } from "./gitVersion";
+import { treeRows } from "./treeRows";
 
 const SUMMARY_LIMIT = 72;
+const BAR_BUTTON =
+  "h-6 cursor-pointer rounded-mk-6 border border-mk-line-2 px-2 text-mk-12 disabled:cursor-default disabled:opacity-50";
+
+type FileAction = "stage" | "unstage" | "discard" | "stash" | "delete" | "copy";
 
 const STATUS_TONE = {
   M: "bg-mk-yellow/14 text-mk-yellow",
@@ -48,6 +54,9 @@ export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
   const suggest = useAtomCommand(gitWorkspaceEnvironment.suggestCommit, { reportFailure: false });
   const push = useGitStackedAction({ environmentId, cwd });
   const [picked, setPicked] = useState<string | null>(null);
+  /** Files picked with Cmd/Ctrl- or Shift-click; empty means just the open file. */
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [stashing, setStashing] = useState<ReadonlyArray<string> | null>(null);
   const [split, setSplit] = useState(false);
   const [busy, setBusy] = useState(false);
   const [writing, setWriting] = useState(false);
@@ -107,6 +116,127 @@ export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
   };
   // Staging a file with conflict markers would call it resolved.
   const stageable = unstaged.filter((change) => change.status !== "U").map((change) => change.path);
+  const conflicted = new Set(unstaged.filter((change) => change.status === "U").map((c) => c.path));
+
+  // The order the lists show, so Shift-click takes the files between two clicks.
+  const order = [staged, unstaged].flatMap((files) =>
+    treeRows(files, new Set()).flatMap((row) => (row.kind === "file" ? [row.file.path] : [])),
+  );
+  const kept = [...chosen].filter((path) => paths.includes(path));
+  const selection = kept.length > 0 ? kept : selected === null ? [] : [selected];
+  const selectionSet = new Set(selection);
+  const choose = (path: string, event: ReactMouseEvent) => {
+    if (event.shiftKey && selected !== null) {
+      const [from = 0, to = 0] = [order.indexOf(selected), order.indexOf(path)].toSorted(
+        (left, right) => left - right,
+      );
+      setChosen(new Set(order.slice(from, to + 1)));
+      return;
+    }
+    if (event.metaKey || event.ctrlKey) {
+      const next = new Set(selection);
+      if (!next.delete(path)) next.add(path);
+      setChosen(next);
+      if (next.has(path)) setPicked(path);
+      return;
+    }
+    setChosen(new Set([path]));
+    setPicked(path);
+  };
+
+  const fileName = (path: string) => path.split("/").pop() ?? path;
+  const forget = (done: boolean) => {
+    if (done) setChosen(new Set());
+  };
+  const perform = async (action: FileAction, files: ReadonlyArray<string>) => {
+    // A file in conflict is settled on the Conflicts screen.
+    const settled = files.filter((path) => !conflicted.has(path));
+    const [only] = settled;
+    switch (action) {
+      case "stage":
+        stage(settled.filter((path) => unstaged.some((change) => change.path === path)));
+        return;
+      case "unstage":
+        unstage(files.filter((path) => staged.some((change) => change.path === path)));
+        return;
+      case "discard": {
+        if (settled.length === 0) return;
+        const question =
+          settled.length === 1 && only
+            ? gt`Discard changes to ${{ file: fileName(only) }}? This cannot be undone.`
+            : gt`Discard changes to ${{ count: settled.length }} files? This cannot be undone.`;
+        if (!(await confirmGitAction(question))) return;
+        forget(await run(gt`Could not discard`, { kind: "discard", paths: [...settled] }));
+        return;
+      }
+      case "delete": {
+        if (settled.length === 0) return;
+        const question =
+          settled.length === 1 && only
+            ? gt`Delete ${{ file: fileName(only) }} from disk?`
+            : gt`Delete ${{ count: settled.length }} files from disk?`;
+        if (!(await confirmGitAction(question))) return;
+        forget(await run(gt`Could not delete`, { kind: "deleteFiles", paths: [...settled] }));
+        return;
+      }
+      case "stash":
+        if (settled.length > 0) setStashing(settled);
+        return;
+      case "copy":
+        copyGitText(files.join("\n"), gt`Could not copy`);
+    }
+  };
+  const openFileMenu = async (path: string, event: ReactMouseEvent) => {
+    const inSelection = selectionSet.has(path);
+    const files = inSelection ? selection : [path];
+    if (!inSelection) {
+      setChosen(new Set([path]));
+      setPicked(path);
+    }
+    const settled = files.filter((file) => !conflicted.has(file));
+    const action = await showGitMenu<FileAction>(event, [
+      {
+        id: "stage",
+        label: gt`Stage`,
+        disabled: disabled || !settled.some((file) => stageable.includes(file)),
+      },
+      {
+        id: "unstage",
+        label: gt`Unstage`,
+        disabled: disabled || !files.some((file) => staged.some((change) => change.path === file)),
+      },
+      {
+        id: "discard",
+        label: gt`Discard changes…`,
+        disabled: disabled || settled.length === 0,
+        separatorBefore: true,
+      },
+      { id: "stash", label: gt`Stash…`, disabled: disabled || settled.length === 0 },
+      {
+        id: "delete",
+        label: gt`Delete from disk…`,
+        destructive: true,
+        disabled: disabled || settled.length === 0,
+      },
+      {
+        id: "copy",
+        label: files.length === 1 ? gt`Copy path` : gt`Copy paths`,
+        separatorBefore: true,
+      },
+    ]);
+    if (action) await perform(action, files);
+  };
+  const barLabel = {
+    stage: gt`Stage`,
+    unstage: gt`Unstage`,
+    stash: gt`Stash`,
+    discard: gt`Discard`,
+    delete: gt`Delete`,
+  };
+  const undoCommit = async () => {
+    if (!(await confirmGitAction(gt`Undo the last commit? Its changes go back to staged.`))) return;
+    await run(gt`Could not undo the commit`, { kind: "undoCommit" });
+  };
 
   const hunks = [
     ...(stagedEntry && stagedDiff.data
@@ -206,13 +336,14 @@ export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
       </div>
       <FileTree
         files={files}
-        selected={selected ?? undefined}
+        selected={selectionSet}
         renderFile={(change, name) => (
           <>
             <button
               type="button"
-              onClick={() => setPicked(change.path)}
-              className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.75 text-left"
+              onClick={(event) => choose(change.path, event)}
+              onContextMenu={(event) => void openFileMenu(change.path, event)}
+              className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.75 text-left select-none"
             >
               <span
                 className={cn(
@@ -268,6 +399,39 @@ export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
           className="flex w-80 shrink-0 flex-col gap-3.5 overflow-y-auto border-r border-mk-rule p-2.5 max-md:w-full max-md:overflow-visible"
         >
           {changes.error ? <p className="text-mk-red">{changes.error}</p> : null}
+          {selection.length > 1 ? (
+            <div className="flex flex-col gap-1.5 rounded-mk-8 bg-mk-chip p-1.5">
+              <div className="flex items-center">
+                <span className="grow px-1 text-mk-12 font-medium">
+                  {gt`${{ count: selection.length }} selected`}
+                </span>
+                <button
+                  type="button"
+                  aria-label={gt`Clear selection`}
+                  className={BAR_BUTTON}
+                  onClick={() => setChosen(new Set())}
+                >
+                  ×
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {(["stage", "unstage", "stash", "discard", "delete"] as const).map((action) => (
+                  <button
+                    key={action}
+                    type="button"
+                    disabled={disabled}
+                    className={cn(
+                      BAR_BUTTON,
+                      (action === "discard" || action === "delete") && "text-mk-red",
+                    )}
+                    onClick={() => void perform(action, selection)}
+                  >
+                    {barLabel[action]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           {section(gt`Staged`, true, staged)}
           {section(gt`Changes`, false, unstaged)}
         </nav>
@@ -312,6 +476,16 @@ export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
                     )}
                   >
                     {fileStaged ? gt`Unstage file` : gt`Stage file`}
+                  </button>
+                )}
+                {unstagedEntry?.status === "U" ? null : (
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => void perform("discard", [selected])}
+                    className="h-7 cursor-pointer rounded-mk-7 border border-mk-red-line px-3 text-mk-12 text-mk-red disabled:opacity-50"
+                  >
+                    {gt`Discard file`}
                   </button>
                 )}
               </div>
@@ -460,11 +634,37 @@ export function GitChangesScreen({ environmentId, cwd }: GitScreenProps) {
                 <span className="font-mk-mono">{last.sha.slice(0, 7)}</span>
                 <span className="min-w-0 flex-1 truncate">{last.subject}</span>
                 <span>{formatRelativeTimeLabel(last.authoredAt).replace(/ ago$/, "")}</span>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => void undoCommit()}
+                  className="h-6 cursor-pointer rounded-mk-6 border border-mk-line-2 px-2 text-mk-fg-3 disabled:opacity-50"
+                >
+                  {gt`Undo`}
+                </button>
               </div>
             ) : null}
           </section>
         </main>
       </div>
+      {stashing ? (
+        <TextDialog
+          title={
+            stashing.length === 1
+              ? gt`Stash ${{ file: fileName(stashing[0] ?? "") }}`
+              : gt`Stash ${{ count: stashing.length }} files`
+          }
+          label={gt`Message (optional)`}
+          action={gt`Stash`}
+          required={false}
+          onClose={() => setStashing(null)}
+          onSubmit={(message) =>
+            void run(gt`Could not stash`, { kind: "stash", message, paths: [...stashing] }).then(
+              forget,
+            )
+          }
+        />
+      ) : null}
     </>
   );
 }

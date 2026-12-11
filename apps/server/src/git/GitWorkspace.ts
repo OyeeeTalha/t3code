@@ -87,7 +87,7 @@ export const overview = Effect.fn("GitWorkspace.overview")(function* ({ cwd }: G
           "refs/remotes",
         ]),
         read(["worktree", "list", "--porcelain"]),
-        read(["stash", "list", "--max-count=5", "--format=%gs%x1f%cI"]),
+        read(["stash", "list", "--max-count=20", "--format=%H%x1f%gs%x1f%cI"]),
         read([
           "for-each-ref",
           "--count=4",
@@ -128,8 +128,8 @@ export const overview = Effect.fn("GitWorkspace.overview")(function* ({ cwd }: G
         branch: /^branch refs\/heads\/(.*)$/m.exec(block)?.[1] ?? null,
       })),
     stashes: lines(stashList).map((line) => {
-      const [subject = "", at = ""] = line.split(FIELD);
-      return { subject, at };
+      const [sha = "", subject = "", at = ""] = line.split(FIELD);
+      return { sha, subject, at };
     }),
     tags: lines(tagList),
   };
@@ -426,6 +426,13 @@ export const rewritesCheckout = (action: GitWorkspaceActionInput["action"]) =>
   action.kind === "abort" ||
   action.kind === "mergePull" ||
   action.kind === "merge" ||
+  action.kind === "discard" ||
+  action.kind === "deleteFiles" ||
+  action.kind === "stash" ||
+  action.kind === "applyStash" ||
+  action.kind === "reset" ||
+  action.kind === "undoCommit" ||
+  action.kind === "createBranch" ||
   (action.kind === "applyPatch" && action.target === "discard");
 
 const performAction = Effect.fnUntraced(function* (
@@ -513,6 +520,64 @@ const performAction = Effect.fnUntraced(function* (
       ]);
       return;
     }
+    case "discard":
+    case "deleteFiles": {
+      const at = (args: ReadonlyArray<string>) =>
+        run(`GitWorkspace.${action.kind}`, root, ["--literal-pathspecs", ...args]);
+      // Unstaging first turns a newly added file back into an untracked one.
+      if (action.kind === "discard") yield* at(["reset", "-q", "--", ...action.paths]);
+      const tracked = new Set(
+        (yield* at(["ls-files", "-z", "--", ...action.paths])).split("\0").filter(Boolean),
+      );
+      const untracked = action.paths.filter((path) => !tracked.has(path));
+      if (tracked.size > 0) {
+        if (action.kind === "discard") {
+          yield* at(["checkout", "-q", "--", ...tracked]);
+        } else {
+          // `rm` stages the deletion; resetting the index leaves it as an unstaged one.
+          yield* at(["rm", "-q", "-f", "--", ...tracked]);
+          yield* at(["reset", "-q", "--", ...tracked]);
+        }
+      }
+      if (untracked.length > 0) yield* at(["clean", "-f", "-q", "--", ...untracked]);
+      return;
+    }
+    case "stash":
+      // Without paths `--literal-pathspecs` stops git stashing untracked files.
+      yield* run("GitWorkspace.stash", root, [
+        ...(action.paths ? ["--literal-pathspecs"] : []),
+        "stash",
+        "push",
+        "--include-untracked",
+        ...(action.message.trim() ? ["-m", action.message.trim()] : []),
+        ...(action.paths ? ["--", ...action.paths] : []),
+      ]);
+      return;
+    case "applyStash":
+    case "dropStash": {
+      const shas = lines(yield* write(["stash", "list", "--format=%H"]));
+      const index = shas.findIndex((sha) => sha.startsWith(action.sha));
+      if (index === -1) {
+        return yield* new GitCommandError({
+          operation: `GitWorkspace.${action.kind}`,
+          command: "git stash",
+          cwd,
+          detail: "That stash no longer exists.",
+        });
+      }
+      const verb = action.kind === "dropStash" ? "drop" : action.pop ? "pop" : "apply";
+      yield* write(["stash", verb, `stash@{${index}}`]);
+      return;
+    }
+    case "reset":
+      yield* write(["reset", `--${action.mode}`, action.sha]);
+      return;
+    case "undoCommit":
+      yield* write(["reset", "--soft", "HEAD~1"]);
+      return;
+    case "createBranch":
+      yield* write(["switch", "-c", action.name, ...(action.sha ? [action.sha] : [])]);
+      return;
     case "applyPatch":
       // From a subdirectory `git apply` silently skips the files outside it.
       yield* run(

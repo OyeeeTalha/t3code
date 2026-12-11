@@ -6,7 +6,7 @@ import {
 } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { CheckIcon, FileIcon } from "lucide-react";
-import { useState } from "react";
+import { type MouseEvent as ReactMouseEvent, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { gitWorkspaceEnvironment } from "../../state/gitWorkspace";
@@ -22,7 +22,7 @@ import {
   mergedContent,
   parseConflicts,
 } from "./conflictText";
-import { confirmGitAction, reportGitResult } from "./gitActions";
+import { confirmGitAction, copyGitText, reportGitResult, showGitMenu } from "./gitActions";
 import { FileTree } from "./FileTree";
 import type { GitScreenProps } from "./gitScreens";
 import { useGitRefresh } from "./gitVersion";
@@ -36,6 +36,15 @@ interface FileState {
 }
 
 const UNTOUCHED: FileState = { choices: new Map(), written: null };
+
+type ConflictAction =
+  | "mine"
+  | "theirs"
+  | "resolved"
+  | "unresolved"
+  | "everyMine"
+  | "everyTheirs"
+  | "copy";
 
 export function GitConflictsScreen({ environmentId, cwd }: GitScreenProps) {
   const gt = useGT();
@@ -128,6 +137,69 @@ export function GitConflictsScreen({ environmentId, cwd }: GitScreenProps) {
       if (!(await run(gt`Could not undo`, { kind: "reopenFile", path }))) return;
     }
     setState(path, { choices, written: null });
+  };
+
+  const openFileMenu = async (path: string, event: ReactMouseEvent) => {
+    setPicked(path);
+    const file = files.find((entry) => entry.path === path);
+    if (!file) return;
+    const open = files.filter((entry) => !entry.resolved);
+    const action = await showGitMenu<ConflictAction>(event, [
+      { id: "mine", label: gt`Resolve using mine`, disabled: disabled || file.resolved },
+      { id: "theirs", label: gt`Resolve using theirs`, disabled: disabled || file.resolved },
+      file.resolved
+        ? { id: "unresolved", label: gt`Mark unresolved`, disabled }
+        : { id: "resolved", label: gt`Mark resolved`, disabled },
+      {
+        id: "everyMine",
+        label: gt`Use mine for every unresolved file`,
+        disabled: disabled || open.length === 0,
+        separatorBefore: true,
+      },
+      {
+        id: "everyTheirs",
+        label: gt`Use theirs for every unresolved file`,
+        disabled: disabled || open.length === 0,
+      },
+      { id: "copy", label: gt`Copy path`, separatorBefore: true },
+    ]);
+    switch (action) {
+      case "mine":
+      case "theirs":
+        await run(gt`Could not save the file`, { kind: "takeSide", path, side: action });
+        return;
+      case "resolved":
+        if (
+          file.conflicts > 0 &&
+          !(await confirmGitAction(gt`Mark ${{ file: path }} resolved with its conflict markers?`))
+        ) {
+          return;
+        }
+        await run(gt`Could not save the file`, { kind: "stage", paths: [path] });
+        return;
+      case "unresolved":
+        await undo(path, null);
+        return;
+      case "everyMine":
+      case "everyTheirs": {
+        const side = action === "everyMine" ? "mine" : "theirs";
+        const question =
+          side === "mine"
+            ? gt`Keep your side of all ${{ count: open.length }} unresolved files?`
+            : gt`Keep their side of all ${{ count: open.length }} unresolved files?`;
+        if (!(await confirmGitAction(question))) return;
+        for (const entry of open) {
+          if (
+            !(await run(gt`Could not save the file`, { kind: "takeSide", path: entry.path, side }))
+          ) {
+            return;
+          }
+        }
+        return;
+      }
+      case "copy":
+        copyGitText(path, gt`Could not copy`);
+    }
   };
 
   const abort = async () => {
@@ -229,6 +301,7 @@ export function GitConflictsScreen({ environmentId, cwd }: GitScreenProps) {
               clean={data.clean}
               selected={selected?.path}
               onPick={setPicked}
+              onMenu={(path, event) => void openFileMenu(path, event)}
             />
             <main className="flex min-w-0 grow-999 basis-160 flex-col gap-3.5 px-5 pt-4 pb-7">
               {selected ? (
@@ -270,6 +343,7 @@ function ConflictedFiles({
   clean,
   selected,
   onPick,
+  onMenu,
 }: {
   readonly files: ReadonlyArray<
     GitWorkspaceConflicts["files"][number] & { total: number; done: number }
@@ -277,6 +351,7 @@ function ConflictedFiles({
   readonly clean: number;
   readonly selected: string | undefined;
   readonly onPick: (path: string) => void;
+  readonly onMenu: (path: string, event: ReactMouseEvent) => void;
 }) {
   const gt = useGT();
   return (
@@ -296,6 +371,7 @@ function ConflictedFiles({
             <button
               type="button"
               onClick={() => onPick(file.path)}
+              onContextMenu={(event) => onMenu(file.path, event)}
               className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.75 text-left"
             >
               <FileIcon

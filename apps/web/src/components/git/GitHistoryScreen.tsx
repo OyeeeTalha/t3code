@@ -2,13 +2,13 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   AuthSourceControlWriteScope,
   type GitWorkspaceCheck,
-  type GitWorkspaceActionInput,
+  type GitWorkspaceAction,
   type GitWorkspaceCommitSummary,
 } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { SearchIcon } from "lucide-react";
-import { useDeferredValue, useState } from "react";
+import { type MouseEvent as ReactMouseEvent, useDeferredValue, useState } from "react";
 
 import { cn } from "../../lib/utils";
 import { gitWorkspaceEnvironment } from "../../state/gitWorkspace";
@@ -20,7 +20,8 @@ import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { GitWipPanel } from "./GitWipPanel";
 import { layoutCommitGraph, type GraphRow } from "./commitGraph";
 import { DiffText } from "./DiffText";
-import { confirmGitAction, reportGitResult } from "./gitActions";
+import { confirmGitAction, copyGitText, reportGitResult, showGitMenu } from "./gitActions";
+import { TextDialog } from "./GitDialogs";
 import type { GitScreenProps } from "./gitScreens";
 import { useGitRefresh } from "./gitVersion";
 import { useGitContext } from "./useGitContext";
@@ -31,6 +32,17 @@ const LANE_STROKE = ["stroke-mk-accent", "stroke-mk-blue", "stroke-mk-purple"];
 const LANE_FILL = ["fill-mk-accent", "fill-mk-blue", "fill-mk-purple"];
 const SECTION_TITLE = "mb-1 text-mk-11 font-medium tracking-mk text-mk-muted uppercase";
 const FILTERS = ["all", "branch", "mine", "agents"] as const;
+
+type CommitAction =
+  | "checkout"
+  | "branch"
+  | "cherryPick"
+  | "revert"
+  | "reset"
+  | "soft"
+  | "mixed"
+  | "hard"
+  | "copy";
 
 const overall = (checks: ReadonlyArray<GitWorkspaceCheck> | undefined) =>
   !checks
@@ -100,6 +112,8 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
   const canWrite = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const runAction = useAtomCommand(gitWorkspaceEnvironment.run, { reportFailure: false });
   const [busy, setBusy] = useState(false);
+  /** The commit a new branch is being named for. */
+  const [branching, setBranching] = useState<string | null>(null);
   const branch = overview.data?.branch ?? null;
   const head = commits.find((commit) => commit.refs.includes("HEAD"));
   const changed = overview.data?.changedFiles ?? 0;
@@ -125,6 +139,68 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
     reportGitResult(await work(), title);
     setBusy(false);
     bump();
+  };
+  const writable = canWrite && !busy;
+  const runCommit = (title: string, action: GitWorkspaceAction) =>
+    act(title, () => runAction({ environmentId, input: { cwd, action } }));
+  const commitAction = async (action: CommitAction, sha: string) => {
+    const short = sha.slice(0, 7);
+    const target = branch ?? "HEAD";
+    switch (action) {
+      case "copy":
+        copyGitText(sha, gt`Could not copy`);
+        return;
+      case "branch":
+        setBranching(sha);
+        return;
+      case "reset":
+        return;
+      case "checkout":
+        if (!(await confirmGitAction(gt`Check out ${{ short }}? HEAD will be detached.`))) return;
+        await runCommit(gt`Could not check out`, { kind: "checkout", sha });
+        return;
+      case "cherryPick":
+        if (!(await confirmGitAction(gt`Cherry-pick ${{ short }} onto the current branch?`))) {
+          return;
+        }
+        await runCommit(gt`Could not cherry-pick`, { kind: "cherryPick", sha });
+        return;
+      case "revert":
+        if (!(await confirmGitAction(gt`Revert ${{ short }} with a new commit?`))) return;
+        await runCommit(gt`Could not revert`, { kind: "revert", sha });
+        return;
+      default: {
+        const question =
+          action === "soft"
+            ? gt`Move ${{ branch: target }} to ${{ short }}? The later commits' changes stay staged.`
+            : action === "mixed"
+              ? gt`Move ${{ branch: target }} to ${{ short }}? The later commits' changes stay as unstaged edits.`
+              : gt`Reset ${{ branch: target }} to ${{ short }}? The later commits and every uncommitted change are lost.`;
+        if (!(await confirmGitAction(question))) return;
+        await runCommit(gt`Could not reset`, { kind: "reset", sha, mode: action });
+      }
+    }
+  };
+  const openCommitMenu = async (sha: string, event: ReactMouseEvent) => {
+    setPicked(sha);
+    const action = await showGitMenu<CommitAction>(event, [
+      { id: "checkout", label: gt`Check out`, disabled: !writable },
+      { id: "branch", label: gt`New branch here…`, disabled: !writable },
+      { id: "cherryPick", label: gt`Cherry-pick`, disabled: !writable, separatorBefore: true },
+      { id: "revert", label: gt`Revert`, disabled: !writable },
+      {
+        id: "reset",
+        label: gt`Reset ${{ branch: branch ?? "HEAD" }} to here`,
+        disabled: !writable,
+        children: [
+          { id: "soft", label: gt`Soft: keep changes staged` },
+          { id: "mixed", label: gt`Mixed: keep changes unstaged` },
+          { id: "hard", label: gt`Hard: discard all changes`, destructive: true },
+        ],
+      },
+      { id: "copy", label: gt`Copy SHA`, separatorBefore: true },
+    ]);
+    if (action) await commitAction(action, sha);
   };
   const filterLabel = {
     all: gt`All`,
@@ -194,6 +270,7 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
                     type="button"
                     aria-pressed={commit.sha === selectedSha}
                     onClick={() => setPicked(commit.sha)}
+                    onContextMenu={(event) => void openCommitMenu(commit.sha, event)}
                     className={cn(
                       "grid h-10 w-full cursor-pointer grid-cols-[56px_minmax(0,1fr)_110px_14px_40px_60px] items-center gap-2.5 border-b border-mk-row pr-4 pl-2 text-left",
                       commit.sha === selectedSha && "bg-mk-selected",
@@ -279,12 +356,29 @@ export function GitHistoryScreen({ environmentId, cwd }: GitScreenProps) {
             cwd={cwd}
             sha={selectedSha}
             checks={checksBySha.get(selectedSha)}
-            canWrite={canWrite && !busy}
-            onAction={act}
-            runAction={runAction}
+            canWrite={writable}
+            onCommitAction={commitAction}
+            onMenu={openCommitMenu}
           />
         ) : null}
       </div>
+      {branching ? (
+        <TextDialog
+          title={gt`New branch at ${{ short: branching.slice(0, 7) }}`}
+          description={gt`Creates the branch and switches to it.`}
+          label={gt`Branch name`}
+          action={gt`Create branch`}
+          required
+          onClose={() => setBranching(null)}
+          onSubmit={(name) =>
+            void runCommit(gt`Could not create the branch`, {
+              kind: "createBranch",
+              name,
+              sha: branching,
+            })
+          }
+        />
+      ) : null}
     </>
   );
 }
@@ -295,20 +389,14 @@ function CommitDetails({
   sha,
   checks,
   canWrite,
-  onAction,
-  runAction,
+  onCommitAction,
+  onMenu,
 }: GitScreenProps & {
   readonly sha: string;
   readonly checks: ReadonlyArray<GitWorkspaceCheck> | undefined;
   readonly canWrite: boolean;
-  readonly onAction: (
-    title: string,
-    work: () => Promise<Parameters<typeof reportGitResult>[0]>,
-  ) => Promise<void>;
-  readonly runAction: (value: {
-    environmentId: GitScreenProps["environmentId"];
-    input: GitWorkspaceActionInput;
-  }) => Promise<Parameters<typeof reportGitResult>[0]>;
+  readonly onCommitAction: (action: CommitAction, sha: string) => Promise<void>;
+  readonly onMenu: (sha: string, event: ReactMouseEvent) => Promise<void>;
 }) {
   const gt = useGT();
   const navigate = useNavigate();
@@ -330,16 +418,6 @@ function CommitDetails({
       )
     : undefined;
   const failed = checks?.some((check) => check.state === "failure") ?? false;
-  const mutate = async (
-    kind: "checkout" | "cherryPick" | "revert",
-    question: string,
-    title: string,
-  ) => {
-    if (!(await confirmGitAction(question))) return;
-    await onAction(title, () =>
-      runAction({ environmentId, input: { cwd, action: { kind, sha } } }),
-    );
-  };
   const short = sha.slice(0, 7);
   const secondaryButton =
     "h-7.5 cursor-pointer rounded-mk-8 border border-mk-line-2 px-3 disabled:opacity-50";
@@ -451,13 +529,7 @@ function CommitDetails({
               type="button"
               disabled={!canWrite}
               className={secondaryButton}
-              onClick={() =>
-                void mutate(
-                  "checkout",
-                  gt`Check out ${{ short }}? HEAD will be detached.`,
-                  gt`Could not check out`,
-                )
-              }
+              onClick={() => void onCommitAction("checkout", sha)}
             >
               {gt`Checkout`}
             </button>
@@ -465,13 +537,7 @@ function CommitDetails({
               type="button"
               disabled={!canWrite}
               className={secondaryButton}
-              onClick={() =>
-                void mutate(
-                  "cherryPick",
-                  gt`Cherry-pick ${{ short }} onto the current branch?`,
-                  gt`Could not cherry-pick`,
-                )
-              }
+              onClick={() => void onCommitAction("cherryPick", sha)}
             >
               {gt`Cherry-pick`}
             </button>
@@ -479,15 +545,18 @@ function CommitDetails({
               type="button"
               disabled={!canWrite}
               className={secondaryButton}
-              onClick={() =>
-                void mutate(
-                  "revert",
-                  gt`Revert ${{ short }} with a new commit?`,
-                  gt`Could not revert`,
-                )
-              }
+              onClick={() => void onCommitAction("revert", sha)}
             >
               {gt`Revert`}
+            </button>
+            <button
+              type="button"
+              disabled={!canWrite}
+              aria-label={gt`More commit actions`}
+              className={secondaryButton}
+              onClick={(event) => void onMenu(sha, event)}
+            >
+              ⋯
             </button>
             {askInThread ? (
               <button

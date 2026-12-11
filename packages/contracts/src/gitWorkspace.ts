@@ -47,7 +47,9 @@ export const GitWorkspaceOverview = Schema.Struct({
   worktrees: Schema.Array(
     Schema.Struct({ path: Schema.String, branch: Schema.NullOr(Schema.String) }),
   ),
-  stashes: Schema.Array(Schema.Struct({ subject: Schema.String, at: Schema.String })),
+  stashes: Schema.Array(
+    Schema.Struct({ sha: Schema.String, subject: Schema.String, at: Schema.String }),
+  ),
   tags: Schema.Array(Schema.String),
 });
 export type GitWorkspaceOverview = typeof GitWorkspaceOverview.Type;
@@ -120,6 +122,32 @@ export const GitWorkspaceAction = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("revert"), sha: Sha }),
   Schema.Struct({ kind: Schema.Literal("stage"), paths: RepositoryPaths }),
   Schema.Struct({ kind: Schema.Literal("unstage"), paths: RepositoryPaths }),
+  /** Takes files back to the last commit; a file the last commit lacks is deleted. */
+  Schema.Struct({ kind: Schema.Literal("discard"), paths: RepositoryPaths }),
+  /** Deletes files from the working tree, leaving the deletion unstaged. */
+  Schema.Struct({ kind: Schema.Literal("deleteFiles"), paths: RepositoryPaths }),
+  /** Stashes these files, or every change, untracked files included. */
+  Schema.Struct({
+    kind: Schema.Literal("stash"),
+    message: Schema.String,
+    paths: Schema.optionalKey(RepositoryPaths),
+  }),
+  /** A stash is named by its commit, so a newer stash cannot shift it; `pop` also drops it. */
+  Schema.Struct({ kind: Schema.Literal("applyStash"), sha: Sha, pop: Schema.Boolean }),
+  Schema.Struct({ kind: Schema.Literal("dropStash"), sha: Sha }),
+  Schema.Struct({
+    kind: Schema.Literal("reset"),
+    sha: Sha,
+    mode: Schema.Literals(["soft", "mixed", "hard"]),
+  }),
+  /** Takes the last commit back into staged changes. */
+  Schema.Struct({ kind: Schema.Literal("undoCommit") }),
+  /** Creates a branch at `sha`, or at HEAD, and switches to it. */
+  Schema.Struct({
+    kind: Schema.Literal("createBranch"),
+    name: TrimmedNonEmptyString,
+    sha: Schema.optionalKey(Sha),
+  }),
   /** One hunk of a file's diff, applied to the index or taken out of the working tree. */
   Schema.Struct({
     kind: Schema.Literal("applyPatch"),

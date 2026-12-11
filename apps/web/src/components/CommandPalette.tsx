@@ -93,9 +93,11 @@ import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
+import { registerCommands } from "../shortcuts/dispatcher";
 import {
   useDeferredValue,
   useEffect,
+  useEffectEvent,
   useId,
   useReducer,
   useRef,
@@ -344,6 +346,29 @@ function openIntentView(
 
 const NEW_THREAD_NO_PROJECT_VALUE = "new-thread-in:no-project";
 
+/** Opens the Git workspace for the project on screen, from anywhere the palette is mounted. */
+function GitWorkspaceShortcut() {
+  const { activeDraftThread, activeThread } = useHandleNewThread();
+  const { projectByKey } = useProjectLookups();
+  const navigate = useNavigate();
+  const enabled = useClientSettings((settings) => enabledGitScreens(settings).length > 0);
+  const environmentId = activeThread?.environmentId ?? activeDraftThread?.environmentId ?? null;
+  const project = resolveCommandPaletteProject(
+    projectByKey,
+    environmentId,
+    activeThread?.projectId ?? activeDraftThread?.projectId ?? null,
+  );
+  const cwd = activeThread?.worktreePath ?? project?.workspaceRoot ?? null;
+  const open = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    event.preventDefault();
+    if (event.repeat || !enabled || !environmentId || !cwd) return;
+    void navigate({ to: "/git", search: { env: environmentId, cwd } });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the shortcut with the global key dispatcher
+  useEffect(() => registerCommands({ "git.open": (event) => open(event) }), []);
+  return null;
+}
+
 export function CommandPalette({ children }: { children: ReactNode }) {
   useCommandPaletteMount();
   const state = useCommandPaletteStore();
@@ -374,6 +399,7 @@ export function CommandPalette({ children }: { children: ReactNode }) {
         <div className="contents" inert={state.open}>
           {children}
         </div>
+        <GitWorkspaceShortcut />
         <CommandPaletteDialog
           mode={state.mode}
           session={state.session}
@@ -1957,6 +1983,7 @@ function OpenCommandPaletteDialog(props: {
       searchTerms: ["git", "history", "commits", "changes", "conflicts", "pull request", "branch"],
       title: gt`Open Git workspace`,
       icon: <GitBranchIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "git.open",
       run: async () => {
         await navigate({ to: "/git", search: { env: currentProjectEnvironmentId, cwd: gitCwd } });
       },

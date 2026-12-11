@@ -28,7 +28,7 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { confirmGitAction, reportGitResult } from "./gitActions";
-import { DeleteBranchDialog, type PullChoice, PullDialog } from "./GitDialogs";
+import { DeleteBranchDialog, type PullChoice, PullDialog, TextDialog } from "./GitDialogs";
 import { enabledGitScreens, type GitScreenProps, type GitTab } from "./gitScreens";
 import { useGitRefresh } from "./gitVersion";
 import { useGitContext } from "./useGitContext";
@@ -96,6 +96,9 @@ function useRepository({ environmentId, cwd }: GitScreenProps) {
         void navigate({ to: "/git", search: { env: environmentId, cwd, tab: "changes" } });
       }
     },
+    stash: (message: string) => run(gt`Could not stash`, { kind: "stash", message }),
+    createBranch: (name: string) =>
+      run(gt`Could not create the branch`, { kind: "createBranch", name }),
     deleteRemote: (name: string) =>
       run(gt`Could not delete the remote branch`, {
         kind: "deleteRemoteBranch",
@@ -149,6 +152,7 @@ export function GitToolbar({ environmentId, cwd }: GitScreenProps) {
   const repository = useRepository({ environmentId, cwd });
   const { data, branch, disabled, act } = repository;
   const [pulling, setPulling] = useState(false);
+  const [asking, setAsking] = useState<"stash" | "branch" | null>(null);
   const push = useGitStackedAction({ environmentId, cwd });
   const status = useEnvironmentQuery(vcsEnvironment.status({ environmentId, input: { cwd } }));
   // The pull request behind "Open PR" may have been opened after this was last read.
@@ -176,6 +180,9 @@ export function GitToolbar({ environmentId, cwd }: GitScreenProps) {
           <ChevronDownIcon className="size-3 shrink-0" />
         </MenuTrigger>
         <MenuPopup align="start">
+          <MenuItem onClick={() => setAsking("branch")}>
+            <MenuItemLabel>{gt`New branch…`}</MenuItemLabel>
+          </MenuItem>
           <MenuGroup>
             <MenuGroupLabel>{gt`Branches`}</MenuGroupLabel>
             {data?.branches.map((entry) => (
@@ -212,6 +219,14 @@ export function GitToolbar({ environmentId, cwd }: GitScreenProps) {
           onClick={() => void repository.run(gt`Could not fetch`, { kind: "fetch" })}
         >
           {gt`Fetch`}
+        </button>
+        <button
+          type="button"
+          disabled={disabled || !data?.changedFiles}
+          className={TOOL}
+          onClick={() => setAsking("stash")}
+        >
+          {gt`Stash`}
         </button>
         <button
           type="button"
@@ -254,6 +269,27 @@ export function GitToolbar({ environmentId, cwd }: GitScreenProps) {
           remoteBranches={data.remoteBranches}
           onClose={() => setPulling(false)}
           onPull={(choice) => void repository.pull(choice)}
+        />
+      ) : null}
+      {asking === "stash" ? (
+        <TextDialog
+          title={gt`Stash changes`}
+          description={gt`Every change goes into the stash, untracked files included.`}
+          label={gt`Message (optional)`}
+          action={gt`Stash`}
+          required={false}
+          onClose={() => setAsking(null)}
+          onSubmit={(message) => void repository.stash(message)}
+        />
+      ) : asking === "branch" ? (
+        <TextDialog
+          title={gt`New branch`}
+          description={gt`Starts at the current commit and switches to it. Uncommitted changes come along.`}
+          label={gt`Branch name`}
+          action={gt`Create branch`}
+          required
+          onClose={() => setAsking(null)}
+          onSubmit={(name) => void repository.createBranch(name)}
         />
       ) : null}
     </header>
@@ -419,9 +455,62 @@ export function GitSidebar({ environmentId, cwd, tab }: GitScreenProps & { reado
       {data?.stashes.length ? (
         <Section title={gt`Stashes`}>
           {data.stashes.map((stash) => (
-            <span key={stash.at} className="py-1 pl-5 text-mk-12 break-words text-mk-fg-3">
-              {stash.subject} · {formatRelativeTimeLabel(stash.at)}
-            </span>
+            <Menu key={stash.sha}>
+              <MenuTrigger
+                disabled={disabled}
+                render={
+                  <button
+                    type="button"
+                    className={cn(
+                      REF_ROW,
+                      "cursor-pointer pl-5 text-mk-12 text-mk-fg-3 hover:bg-mk-chip",
+                    )}
+                  />
+                }
+              >
+                <span className="min-w-0 flex-1 break-words">
+                  {stash.subject} · {formatRelativeTimeLabel(stash.at)}
+                </span>
+              </MenuTrigger>
+              <MenuPopup align="start">
+                <MenuItem
+                  onClick={() =>
+                    void repository.run(gt`Could not apply the stash`, {
+                      kind: "applyStash",
+                      sha: stash.sha,
+                      pop: true,
+                    })
+                  }
+                >
+                  <MenuItemLabel>{gt`Pop (apply and delete)`}</MenuItemLabel>
+                </MenuItem>
+                <MenuItem
+                  onClick={() =>
+                    void repository.run(gt`Could not apply the stash`, {
+                      kind: "applyStash",
+                      sha: stash.sha,
+                      pop: false,
+                    })
+                  }
+                >
+                  <MenuItemLabel>{gt`Apply`}</MenuItemLabel>
+                </MenuItem>
+                <MenuItem
+                  variant="destructive"
+                  onClick={async () => {
+                    if (!(await confirmGitAction(gt`Delete this stash? It cannot be recovered.`))) {
+                      return;
+                    }
+                    void repository.run(gt`Could not delete the stash`, {
+                      kind: "dropStash",
+                      sha: stash.sha,
+                    });
+                  }}
+                >
+                  <MenuItemLabel>{gt`Delete…`}</MenuItemLabel>
+                </MenuItem>
+              </MenuPopup>
+            </Menu>
           ))}
         </Section>
       ) : null}
